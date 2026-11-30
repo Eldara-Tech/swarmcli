@@ -62,13 +62,16 @@ products. It is not a reduced feature set under a different name, and nothing
 about installing, renewing or moving it differs from what the rest of this page
 describes.
 
-What bounds it is not the features. It is the two things around the key:
+What bounds it is not the features. It is the three things around the key:
 
 - **Three nodes.** The allowance is recorded on the key as `max_nodes`, the same
   field a paid license carries, and swarmcli does not refuse anything on the
   strength of it — the count is judged elsewhere, and [Limits](#limits) is where
   that is spelled out, because "soft limit" on its own leads a reader to the
   wrong conclusion here.
+- **One user.** Recorded on the key as `max_users`. Your phone is not counted,
+  so a free swarm is you and your phone; adding a second person is refused, and
+  the count is judged beside the node count ([Limits](#limits)).
 - **A term, rather than a perpetual grant.** A free key is signed for 90 days,
   and the term is rolled forward for you: it reaches the swarm on the same daily
   token refresh that carries a renewal or a tier change (see
@@ -802,11 +805,12 @@ thing that proves entitlement.
 
 ## Limits
 
-`max_nodes`, `max_users` and `max_vcpus_per_node` are **soft** limits *in the
-binary*: swarmcli reports what it observes and never denies on a count.
-Exceeding any of them blocks no operation, changes no status the `:license` view
-reports and switches no feature off — on every tier, the free one included — and
-the expiry is recorded on the key at issuance time.
+`max_nodes` and `max_vcpus_per_node` are **soft** limits *in the binary*:
+swarmcli reports what it observes and never denies on a count. Exceeding either
+blocks no operation, changes no status the `:license` view reports and switches
+no feature off — on every tier, the free one included — and the expiry is
+recorded on the key at issuance time. `max_users` is the one count swarmcli acts
+on, and only at the moment a user is added.
 
 - `max_nodes` is compared against the swarm's node count, refreshed on each
   TUI update tick. Over the limit, `:license` reports the pair and leaves
@@ -820,8 +824,16 @@ the expiry is recorded on the key at issuance time.
   of a machine rather than an observation of the swarm; draining your largest
   node therefore lowers the number, which is correct and occasionally
   surprising. A node advertising a fractional core rounds down.
-- `max_users` is compared against nothing. The number is recorded on the key,
-  but no part of the product counts users against it.
+- `max_users` is compared against the **people** among the swarm's rbac-proxy
+  users, counted whenever an admin lists them in `:users` or opens the Connect
+  tab (`c`). A person's phone is not one of them: each person's first enabled
+  phone user, `<person>-phone` or `<person>-phoneN`, is free, and so is every
+  disabled one (see [One user per phone](mobile-app.md#one-user-per-phone)). From v2.6.0,
+  adding a user past the limit is refused, in `:users` and in the Connect tab,
+  naming the cap and where to raise it. Being over it already — users added
+  before the limit existed, or through the proxy directly — still switches
+  nothing off: `:license` grows a `Users:` line reading
+  `4 of 3 — adding users is refused`, and every feature stays on.
 
 Any of them set to `0` is treated as unlimited, and a key issued before a limit
 existed carries no value for it and is unlimited in the same way. Keys predating
@@ -856,6 +868,11 @@ outage it can become arrives long after the warning that named it. Bringing the
 count back under the allowance or moving to a paid license resolves it, at any
 point before the term runs out.
 
+The user count is judged the same way on a free license, from v2.6.0. It is
+reported once an admin's TUI has counted the swarm's users (see `max_users`
+above), and when it is the count that is over, the `Allowance:` line names it —
+`2 of 1 users, as the license service sees it` — and the same date applies.
+
 Two node figures can be on screen at once, and they are allowed to disagree. The
 `Nodes:` line is this process's own count against the allowance signed into the
 key; the `Allowance:` line is what the license service last recorded and last
@@ -865,10 +882,11 @@ views of one swarm rather than a contradiction.
 `swarmcli license status` does not carry either of the service's two lines: it
 makes no call, so it reports the observed count and the signed `max_nodes` and
 nothing the service said about them. `swarmcli license sync` does make the call,
-and prints what came back as six fields — `entitlement_status`,
+and prints what came back as up to eight fields — `entitlement_status`,
 `entitlement_nodes`, `entitlement_max_nodes`, `entitlement_vcpus_max`,
-`entitlement_max_vcpus_per_node` and `entitlement_term_ends_at`, the last being
-the date after which the term stops being rolled forward. They are
+`entitlement_max_vcpus_per_node`, `entitlement_users`, `entitlement_max_users`
+and `entitlement_term_ends_at`, the last being the date after which the term
+stops being rolled forward. They are
 the `:license` page's `Allowance:` and `Term:` lines in machine-readable form,
 in both the `key=value` and the `--json` output, and they are absent when the
 answer carried no report.
