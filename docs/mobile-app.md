@@ -35,9 +35,11 @@ and logs, and says what an admin can do.
 
 ## Connecting a phone
 
-1. Press `c` in SwarmCLI as an admin. The Connect tab suggests a device name such
-   as `alice-phone` and a role (see [Which role](#which-role-to-give-a-phone)), and
-   shows the address the phone must reach.
+1. Press `c` in SwarmCLI as an admin. The Connect tab names the device after you —
+   `alice-phone`, or `alice-phone2` once you have had one — offers a role (see
+   [Which role](#which-role-to-give-a-phone)), and shows the address the phone must
+   reach. The name cannot be changed: it is how the license's user cap knows the
+   user is your phone.
 2. Press Enter. SwarmCLI adds a user for the phone on the proxy and shows a one-time
    QR code. Nothing is created until you press Enter.
 3. Scan the code with the phone's camera. It opens in the SwarmCLI app, version 1.1
@@ -93,6 +95,16 @@ Give every phone its own proxy user rather than reusing someone's laptop user:
   revocation list, so the user is how a device is revoked; a shared user means a
   lost phone takes the laptop's access with it.
 - **The audit log names the user**, so it shows which device made a change.
+- **A phone is free under the license's user cap.** Each person's first enabled
+  phone user — `<person>-phone`, or `<person>-phoneN` — is not counted, and a
+  disabled one never is. A second enabled phone counts as a user, and so does a
+  user created in `:users` under any other name.
+- **Disable a lost phone.** The Connect tab gives its replacement the next
+  name. From rbac-proxy v2.3.2 a certificate is bound to the user it was issued to,
+  so a name can be reused safely; on an older proxy, keep a lost phone's user
+  disabled rather than deleted.
+- **A phone's credential is for the app.** Business Edition does not run as a
+  phone's user: on that context swarmcli shows Community Edition and says why.
 
 ## Which role to give a phone
 
