@@ -836,6 +836,66 @@ func TestSetContent_StripsCR(t *testing.T) {
 	m.mu.Unlock()
 }
 
+// npm clears its spinner with cursorTo(0)+clearLine(1) before every frame and
+// every log line. A terminal acts on those bytes while lipgloss counts them as
+// zero columns, so the row it draws no longer matches the frame (#748).
+func TestView_OnlyColourEscapesReachTheTerminal(t *testing.T) {
+	m := testModel()
+	m.Visible = true
+	m.linesChan = make(chan string, 10)
+	m.errChan = make(chan error, 1)
+	for _, line := range []string{
+		strings.Repeat("\x1b[1G\x1b[0K⠙", 3) + "\x1b[1G\x1b[0K",
+		"added 2 packages in 3s",
+		"\x1b[1G\x1b[0Knpm notice",
+		"bell\a back\bspace",
+	} {
+		m.Update(LineMsg{Line: "node1\x00task-1\x00\x1b[38;5;117mweb.task-1@node1\x1b[0m | " + line})
+	}
+
+	out := m.View()
+	for rest, state := out, byte(0); rest != ""; {
+		seq, width, n, next := ansi.DecodeSequence(rest, state, nil)
+		if width == 0 && seq != "\n" {
+			require.True(t, isSGR(seq), "%q reached the terminal", seq)
+		}
+		rest, state = rest[n:], next
+	}
+	require.Contains(t, out, "npm notice")
+}
+
+func TestSanitizeLine(t *testing.T) {
+	tests := []struct{ name, in, want string }{
+		{"plain text", "hello world", "hello world"},
+		{"colours kept", "\x1b[38;5;117mweb\x1b[0m | \x1b[1;31mERR\x1b[m", "\x1b[38;5;117mweb\x1b[0m | \x1b[1;31mERR\x1b[m"},
+		{"spinner clear before a line", "\x1b[1G\x1b[0Knpm notice", "npm notice"},
+		{"spinner frames", "\x1b[1G\x1b[0K⠙\x1b[1G\x1b[0K⠹\x1b[1G\x1b[0K", "⠙⠹"},
+		{"carriage return", "downloading 50%\rprogress", "downloading 50%progress"},
+		{"tab kept", "a\tb", "a\tb"},
+		{"other C0 and DEL", "a\ab\bc\x7fd", "abcd"},
+		{"cursor visibility", "\x1b[?25lhidden\x1b[?25h", "hidden"},
+		{"m-final CSI with a prefix", "\x1b[>4;1mkeys", "keys"},
+		{"window title", "\x1b]0;title\x07text", "text"},
+		{"hyperlink keeps its text", "\x1b]8;;https://x.io\x1b\\link\x1b]8;;\x1b\\", "link"},
+		{"unterminated at the end", "text\x1b[1", "text"},
+		{"C1 control sequence", "\x9b1Gx", "x"},
+		{"wide and combining", "日本 é", "日本 é"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, sanitizeLine(tt.in))
+		})
+	}
+}
+
+func TestSetContent_SanitizesEachLine(t *testing.T) {
+	m := testModel()
+	m.SetContent("\x1b[1G\x1b[0Kone\r\ntwo\a")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	require.Equal(t, []string{"one", "two"}, m.lines)
+}
+
 func TestBuildContent_NoWrap_ANSIAware(t *testing.T) {
 	m := testModel()
 	m.viewport.Width = 20

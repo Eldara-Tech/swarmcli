@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/reflow/wordwrap"
 )
 
@@ -47,8 +48,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			actualLine = msg.Line
 		}
 
-		// Strip carriage returns that break frame rendering (progress bars, CRLF)
-		actualLine = strings.ReplaceAll(actualLine, "\r", "")
+		// Strip the control bytes that break frame rendering (progress bars,
+		// spinners, CRLF)
+		actualLine = sanitizeLine(actualLine)
 
 		// append line into bounded buffer (store line, node and task)
 		now := time.Now()
@@ -258,8 +260,10 @@ func (m *Model) readOneLineCmd() tea.Cmd {
 
 func (m *Model) SetContent(content string) {
 	m.mu.Lock()
-	content = strings.ReplaceAll(content, "\r", "")
 	m.lines = strings.Split(content, "\n")
+	for i, line := range m.lines {
+		m.lines[i] = sanitizeLine(line)
+	}
 	if m.MaxLines > 0 && len(m.lines) > m.MaxLines {
 		// keep only last MaxLines
 		start := len(m.lines) - m.MaxLines
@@ -287,6 +291,45 @@ func (m *Model) SetContent(content string) {
 	m.viewport.SetContent(m.buildContent())
 	m.viewport.YOffset = 0
 	l().Debugf("[logsview] SetContent called: total lines=%d", len(m.lines))
+}
+
+// sanitizeLine keeps what a log line draws — its text, tabs and colours — and
+// drops every other escape sequence and control character. The terminal acts
+// on those while lipgloss counts them as zero columns: a spinner's
+// "\x1b[1G\x1b[0K" sends the cursor back over the frame's left border and
+// erases the row the frame was laid out for (#748).
+func sanitizeLine(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	var state byte
+	for s != "" {
+		seq, _, n, next := ansi.DecodeSequence(s, state, nil)
+		if isText(seq) || seq == "\t" || isSGR(seq) {
+			b.WriteString(seq)
+		}
+		s, state = s[n:], next
+	}
+	return b.String()
+}
+
+// isText reports whether seq, one unit from ansi.DecodeSequence, is text rather
+// than a control character or escape sequence, all of which begin with a C0 or
+// C1 control byte or DEL. Width cannot tell them apart: a combining mark after
+// an ASCII letter decodes as zero-width text of its own.
+func isText(seq string) bool {
+	c := seq[0]
+	return c >= 0x20 && c != 0x7f && (c < 0x80 || c >= 0xa0)
+}
+
+// isSGR reports whether seq is a Select Graphic Rendition: "\x1b[", parameters
+// only, then "m". That is the one sequence that colours text without moving
+// the cursor or changing a terminal mode.
+func isSGR(seq string) bool {
+	params, ok := strings.CutPrefix(seq, "\x1b[")
+	if !ok || !strings.HasSuffix(params, "m") {
+		return false
+	}
+	return strings.Trim(params[:len(params)-1], "0123456789;:") == ""
 }
 
 // highlightContent rebuilds the rendered content, which is also what recomputes
