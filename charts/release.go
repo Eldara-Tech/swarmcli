@@ -93,7 +93,10 @@ type ServiceState struct {
 	// TaskSpecChanged and UpdateStartedAt let a sequential rollout tell an
 	// update that restarts the service from one that changed nothing, and an
 	// update swarm has started from the state before it (see rollout.go).
+	// PlacementOnly marks a change to the placement alone, for which swarm
+	// usually starts no update at all.
 	TaskSpecChanged bool
+	PlacementOnly   bool
 	UpdateStartedAt time.Time
 }
 

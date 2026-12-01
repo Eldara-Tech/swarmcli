@@ -105,3 +105,39 @@ func TestStackConvergenceCountsATaskOnItsWayUp(t *testing.T) {
 	require.Equal(t, 0, conv["lost"].Running)
 	require.Equal(t, 0, conv["lost"].Starting, "a Pending task is not on its way up")
 }
+
+// Eldara-Tech/swarmcli-cd#370: swarm restarts nothing for a change to the
+// placement alone while the node still satisfies it, so a rollout has to tell
+// that change from one that replaces tasks.
+func TestStackConvergenceTellsAChangeToThePlacementAlone(t *testing.T) {
+	platforms := &swarm.Placement{Platforms: []swarm.Platform{{Architecture: "arm64", OS: "linux"}}}
+	spec := func(image string, placement *swarm.Placement) swarm.TaskSpec {
+		return swarm.TaskSpec{ContainerSpec: &swarm.ContainerSpec{Image: image}, Placement: placement}
+	}
+	for name, tc := range map[string]struct {
+		prev            *swarm.TaskSpec
+		now             swarm.TaskSpec
+		changed, placed bool
+	}{
+		"platforms left out":  {ptr(spec("a", platforms)), spec("a", &swarm.Placement{}), true, true},
+		"constraint added":    {ptr(spec("a", nil)), spec("a", &swarm.Placement{Constraints: []string{"node.role == manager"}}), true, true},
+		"image and placement": {ptr(spec("a", platforms)), spec("b", nil), true, false},
+		"image alone":         {ptr(spec("a", platforms)), spec("b", platforms), true, false},
+		"nothing":             {ptr(spec("a", platforms)), spec("a", platforms), false, false},
+		"never updated":       {nil, spec("a", platforms), false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := svcInStack("peer", "mystack")
+			svc.Spec.TaskTemplate = tc.now
+			if tc.prev != nil {
+				svc.PreviousSpec = &swarm.ServiceSpec{TaskTemplate: *tc.prev}
+			}
+			conv := (&SwarmSnapshot{Services: []swarm.Service{svc}}).StackConvergence("mystack")
+			require.Len(t, conv, 1)
+			require.Equal(t, tc.changed, conv[0].TaskSpecChanged)
+			require.Equal(t, tc.placed, conv[0].PlacementOnly)
+		})
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

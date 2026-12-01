@@ -229,6 +229,7 @@ func ServiceStatesFrom(snap *docker.SwarmSnapshot, name string) []ServiceState {
 			st.DeadTask = c.DeadTask
 			st.DeadTaskReason = c.DeadTaskReason
 			st.TaskSpecChanged = c.TaskSpecChanged
+			st.PlacementOnly = c.PlacementOnly
 			st.UpdateStartedAt = c.UpdateStartedAt
 			// A finished job has no running task, so the replica ratio built
 			// from ServiceEntry reads 0/N and the release looks degraded when
