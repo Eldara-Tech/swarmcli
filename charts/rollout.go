@@ -178,6 +178,14 @@ func withPending(err error, release string, keys []string) error {
 // previous generation, converged, or as the paused rollout a previous deploy
 // left behind. Both are answers about an update this one replaces.
 //
+// A change to the placement alone is the exception. Swarm replaces a task for
+// it only when the task's node no longer satisfies the constraints, and
+// otherwise starts no update at all. The usual case is the platforms an
+// image-resolving deploy filled in and the next deploy left out
+// (Eldara-Tech/swarmcli-cd#370). So while no update has started, a converged
+// service that stays converged for its monitor window has nothing coming. That
+// window is how long the Docker CLI's own `service update` watches.
+//
 // The timeout is per service, on top of the service's own monitor window, which
 // the convergence check sits out after the new task starts.
 func (e *Engine) waitRolled(ctx context.Context, release, name string, before time.Time, timeout time.Duration) error {
@@ -186,6 +194,7 @@ func (e *Engine) waitRolled(ctx context.Context, release, name string, before ti
 	}
 	deadline := e.now().Add(timeout)
 	extended := false
+	var quietSince time.Time
 	for {
 		if st, ok := e.serviceState(ctx, release, name); ok {
 			if !st.TaskSpecChanged {
@@ -202,6 +211,16 @@ func (e *Engine) waitRolled(ctx context.Context, release, name string, before ti
 				case PhaseConverged:
 					return nil
 				}
+			} else if st.PlacementOnly && st.Convergence().Phase == PhaseConverged {
+				now := e.now()
+				if quietSince.IsZero() {
+					quietSince = now
+				}
+				if now.Sub(quietSince) >= max(st.Monitor, defaultStabilityWindow) {
+					return nil
+				}
+			} else {
+				quietSince = time.Time{}
 			}
 		}
 		if !e.now().Before(deadline) {

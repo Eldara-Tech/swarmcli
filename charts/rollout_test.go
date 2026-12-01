@@ -467,6 +467,42 @@ func (s *stuckRollBackend) StackServices(ctx context.Context, name string) []Ser
 	return out
 }
 
+// placementRollBackend changes only peer-1's placement. Swarm starts no update
+// for that, so the service keeps the empty UpdateStatus its write left it.
+type placementRollBackend struct{ *rollBackend }
+
+func (p *placementRollBackend) StackServices(ctx context.Context, name string) []ServiceState {
+	out := p.rollBackend.StackServices(ctx, name)
+	for i := range out {
+		if out[i].Name == name+"_peer-1" && len(p.manifests) > 2 {
+			out[i].TaskSpecChanged, out[i].PlacementOnly = true, true
+			out[i].UpdateStartedAt, out[i].UpdateState = time.Time{}, ""
+		}
+	}
+	return out
+}
+
+// Eldara-Tech/swarmcli-cd#370: a deploy that left out the platforms an earlier,
+// image-resolving one filled in changed peer-1's placement alone. Swarm
+// restarted nothing and started no update, and the rollout waited for one until
+// it timed out, which left peer-2 and peer-3 behind.
+func TestRolloutDoesNotWaitForAnUpdateAPlacementChangeNeverStarts(t *testing.T) {
+	fastPolls(t)
+	b := newRollBackend()
+	e := installRolling(t, b)
+	tick := time.Unix(1700000000, 0).UTC()
+	e.now = func() time.Time { tick = tick.Add(time.Second); return tick }
+	e.Backend = &placementRollBackend{rollBackend: b}
+
+	_, err := e.Upgrade(context.Background(), "db", ReleaseChart{Name: "galera", Version: "2"}, nil, rolloutManifest, InstallOptions{Timeout: 3 * time.Minute})
+	require.NoError(t, err)
+	require.Len(t, b.manifests, 5)
+	// Two clock reads per poll: peer-1 is held still for the 5s default window
+	// over four polls, and the fifth is peer-2's read of its state before its
+	// deploy.
+	require.Equal(t, 5, b.pollsAtDeploy[3], "peer-2 deployed before peer-1 had held still for the monitor window")
+}
+
 func TestBackendThatMayPruneGetsTheWholeManifest(t *testing.T) {
 	fb := newFakeBackend() // does not implement OmittedServicesPreserver
 	e := testEngine(fb)

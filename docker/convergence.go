@@ -93,6 +93,12 @@ type ServiceConvergence struct {
 	// left it equal, which `docker stack deploy` sends for every service it was
 	// handed, restarts nothing, so there is no rollout to wait for.
 	TaskSpecChanged bool
+	// PlacementOnly reports that the change TaskSpecChanged saw is to the
+	// Placement alone. Swarm replaces a task for that only when its node no
+	// longer satisfies the constraints, so the update usually restarts nothing
+	// and starts no rollout. The common case is the Platforms an image-resolving
+	// deploy filled in and a later deploy left out (Eldara-Tech/swarmcli-cd#370).
+	PlacementOnly bool
 	// UpdateStartedAt is when swarm started the service's most recent update,
 	// zero if it never ran one. It is the manager's own timestamp, so comparing
 	// two readings of it shows that a new update began without trusting this
@@ -274,6 +280,7 @@ func (snap *SwarmSnapshot) convergence(keep func(swarm.Service) bool) []ServiceC
 			// PreviousSpec is nil until the service's first update, and a service
 			// never updated has no update to wait for either.
 			TaskSpecChanged: svc.PreviousSpec != nil && !reflect.DeepEqual(svc.Spec.TaskTemplate, svc.PreviousSpec.TaskTemplate),
+			PlacementOnly:   placementOnly(svc),
 			UpdateStartedAt: updateStartedAt(svc),
 		})
 	}
@@ -435,6 +442,20 @@ func updateState(svc swarm.Service) string {
 		return ""
 	}
 	return string(svc.UpdateStatus.State)
+}
+
+// placementOnly reports that the service's last update changed its task
+// template's Placement and nothing else in it.
+func placementOnly(svc swarm.Service) bool {
+	if svc.PreviousSpec == nil {
+		return false
+	}
+	now, prev := svc.Spec.TaskTemplate, svc.PreviousSpec.TaskTemplate
+	if reflect.DeepEqual(now.Placement, prev.Placement) {
+		return false
+	}
+	now.Placement, prev.Placement = nil, nil
+	return reflect.DeepEqual(now, prev)
 }
 
 // updateStartedAt is swarm's UpdateStatus.StartedAt, zero when there is none.
