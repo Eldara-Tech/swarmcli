@@ -16,7 +16,7 @@
 # is a strict subset. It is where `ca-certificates` (chart repositories over
 # HTTPS), `openssh-client` (`ssh://` Docker contexts) and `git` are installed;
 # the daemon stack is what the dind layers add on top. See #548.
-FROM docker:29-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05d0f3d4e57cbdb14809346814bbfdb
+FROM docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25
 
 # dockers_v2 runs a single multi-platform buildx build and stages each
 # platform's binary under its $TARGETPLATFORM (e.g. linux/amd64/swarmcli).
