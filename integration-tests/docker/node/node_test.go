@@ -11,6 +11,7 @@ import (
 	swarmlog "github.com/Eldara-Tech/swarmcli/v2/utils/log"
 	"testing"
 
+	"github.com/docker/docker/api/types/swarm"
 	"github.com/stretchr/testify/require"
 )
 
@@ -88,4 +89,40 @@ func TestAddAndRemoveNodeLabel(t *testing.T) {
 			break
 		}
 	}
+}
+
+func TestJoinCommand(t *testing.T) {
+	swarmlog.InitTestIfTestLogEnv()
+	ctx := context.Background()
+
+	worker, err := docker.JoinCommand(ctx, swarm.NodeRoleWorker)
+	require.NoError(t, err)
+	manager, err := docker.JoinCommand(ctx, swarm.NodeRoleManager)
+	require.NoError(t, err)
+
+	for _, cmd := range []string{worker, manager} {
+		require.Regexp(t, `^docker swarm join --token SWMTKN-1-\S+ \S+:2377$`, cmd)
+	}
+	require.NotEqual(t, worker, manager, "workers and managers join with different tokens")
+}
+
+// Rotating the worker token leaves the workers already in the test swarm in
+// it, so this is safe to run against the shared environment.
+func TestRotateJoinToken(t *testing.T) {
+	swarmlog.InitTestIfTestLogEnv()
+	ctx := context.Background()
+
+	workerBefore, err := docker.JoinCommand(ctx, swarm.NodeRoleWorker)
+	require.NoError(t, err)
+	managerBefore, err := docker.JoinCommand(ctx, swarm.NodeRoleManager)
+	require.NoError(t, err)
+
+	require.NoError(t, docker.RotateJoinToken(ctx, swarm.NodeRoleWorker))
+
+	workerAfter, err := docker.JoinCommand(ctx, swarm.NodeRoleWorker)
+	require.NoError(t, err)
+	managerAfter, err := docker.JoinCommand(ctx, swarm.NodeRoleManager)
+	require.NoError(t, err)
+	require.NotEqual(t, workerBefore, workerAfter, "the worker token should change")
+	require.Equal(t, managerBefore, managerAfter, "the manager token should not")
 }
