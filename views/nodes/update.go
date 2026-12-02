@@ -53,15 +53,21 @@ func (m *Model) getFreshNodeState(nodeID string) *docker.NodeEntry {
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case confirmdialog.ResultMsg:
+		// Taken before the cancel check, so a cancelled rotation does not
+		// carry over to the next confirmation.
+		rotate := m.rotateConfirm
+		m.rotateConfirm = false
 		if !msg.Confirmed {
 			// User cancelled, just close the dialog
 			m.confirmDialog.Visible = false
 			return nil
 		}
 
-		// The join dialog's only confirmation is rotating its token, and it
-		// does not depend on the selected row, which a filter can leave empty.
-		if m.joinDialog {
+		// Rotating does not depend on the selected row, which a filter can
+		// leave empty.
+		if rotate {
+			m.joinRotating = true
+			m.joinStatus = "Rotating the token…"
 			return m.joinCommandCmd(m.joinRole, true)
 		}
 
@@ -197,6 +203,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		return m.LoadNodesCmd()
 
 	case JoinCommandMsg:
+		m.joinRotating = false
 		m.joinDialog = true
 		m.joinRole = msg.Role
 		m.joinCommand = msg.Command
@@ -209,6 +216,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	case JoinCommandErrorMsg:
 		// Close the join dialog too: after a rotation it would show a
 		// command whose token no longer works.
+		m.joinRotating = false
 		m.joinDialog = false
 		m.confirmDialog.Visible = true
 		m.confirmDialog.ErrorMode = true
@@ -217,6 +225,8 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 	case RotateJoinTokenErrorMsg:
 		// The join dialog stays open behind the error: its token still works.
+		m.joinRotating = false
+		m.joinStatus = ""
 		m.confirmDialog.Visible = true
 		m.confirmDialog.ErrorMode = true
 		m.confirmDialog.Message = fmt.Sprintf("Failed to rotate join token:\n%v", msg.Error)
@@ -804,11 +814,19 @@ func (m *Model) handleJoinRoleDialogKey(msg tea.KeyMsg) tea.Cmd {
 
 // handleJoinDialogKey handles key presses when the join command dialog is visible
 func (m *Model) handleJoinDialogKey(msg tea.KeyMsg) tea.Cmd {
+	if m.joinRotating {
+		// The shown token is being replaced: copying it would copy a dead
+		// token, and closing would hide whether the rotation worked. The
+		// outcome arrives within userActionTimeout.
+		return nil
+	}
 	switch msg.String() {
 	case "y":
-		m.joinStatus = "Copied to the clipboard"
+		// Nothing reports whether the terminal acted on it.
+		m.joinStatus = "Sent to the clipboard (OSC 52; some terminals ignore it)"
 		return copyToClipboard(m.joinCommand)
 	case "r":
+		m.rotateConfirm = true
 		m.confirmDialog.Visible = true
 		m.confirmDialog.ErrorMode = false
 		m.confirmDialog.Message = fmt.Sprintf("Rotate the %s join token?\nHosts can no longer join with the current one. Nodes already in the swarm are unaffected.", m.joinRole)

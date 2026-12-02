@@ -168,7 +168,7 @@ func TestJoin_CopyWritesOSC52(t *testing.T) {
 	require.Nil(t, runCmd(m.Update(key("y"))))
 	require.Equal(t, "\x1b]52;c;"+base64.StdEncoding.EncodeToString([]byte(testCommand))+"\x07", buf.String())
 	require.True(t, m.joinDialog, "copying leaves the dialog open")
-	require.Contains(t, ansi.Strip(m.renderJoinDialog(160)), "Copied to the clipboard")
+	require.Contains(t, ansi.Strip(m.renderJoinDialog(160)), "Sent to the clipboard (OSC 52; some terminals ignore it)")
 }
 
 func TestJoin_EscClosesDialog(t *testing.T) {
@@ -220,6 +220,12 @@ func TestJoin_RotateCancelled(t *testing.T) {
 	require.Empty(t, j.rotated)
 	require.False(t, m.confirmDialog.Visible)
 	require.True(t, m.joinDialog, "cancelling returns to the join dialog")
+
+	// The cancelled rotation must not answer the next confirmation.
+	m.Update(key("esc"))
+	m.Update(key("ctrl+d"))
+	require.Equal(t, RemoveSuccessMsg{}, runCmd(m.Update(runCmd(m.Update(key("y"))))))
+	require.Empty(t, j.rotated)
 }
 
 func TestJoin_RotateError(t *testing.T) {
@@ -233,11 +239,15 @@ func TestJoin_RotateError(t *testing.T) {
 	require.True(t, m.confirmDialog.ErrorMode)
 	require.Contains(t, m.confirmDialog.Message, "Failed to rotate join token:\npermission denied")
 
-	// Dismissing the error returns to the join dialog, whose token still works.
+	// Dismissing the error returns to the join dialog, whose token still
+	// works and which takes keys again.
 	m.Update(runCmd(m.Update(key("enter"))))
 	require.False(t, m.confirmDialog.Visible)
 	require.True(t, m.joinDialog)
 	require.Equal(t, testCommand, m.joinCommand)
+	require.NotContains(t, ansi.Strip(m.renderJoinDialog(160)), "Rotating")
+	m.Update(key("esc"))
+	require.False(t, m.joinDialog)
 }
 
 func TestJoin_FetchAfterRotateFailsClosesDialog(t *testing.T) {
@@ -308,4 +318,58 @@ func TestShellLines(t *testing.T) {
 			require.Equal(t, strings.Fields(testCommand), strings.Fields(joined))
 		})
 	}
+}
+
+// A join command that arrives while another confirmation is up opens the join
+// dialog underneath it; confirming must still do what the dialog asked.
+func TestJoin_LateCommandDoesNotHijackAnotherConfirmation(t *testing.T) {
+	j := &joinOps{command: testCommand}
+	m := testModel(j.install)
+	var removed []string
+	m.deps.Nodes.(*mockNodeOps).removeNodeFn = func(_ context.Context, id string, _ bool) error {
+		removed = append(removed, id)
+		return nil
+	}
+	loadNodes(m, fakeNodes("n1"))
+
+	m.Update(key("n"))
+	fetch := m.Update(key("enter")) // in flight
+	m.Update(key("ctrl+d"))
+	require.Contains(t, m.confirmDialog.Message, "Remove node")
+	m.Update(runCmd(fetch)) // the reply lands under the Remove prompt
+	require.True(t, m.joinDialog)
+
+	msg := runCmd(m.Update(runCmd(m.Update(key("y")))))
+	require.Equal(t, RemoveSuccessMsg{}, msg)
+	require.Equal(t, []string{"id-n1"}, removed)
+	require.Empty(t, j.rotated)
+}
+
+// While a rotation is in flight the shown token is about to stop working, so
+// the dialog takes no keys until the outcome arrives.
+func TestJoin_DialogWaitsForRotation(t *testing.T) {
+	t.Setenv("TERM", "xterm-256color")
+	var buf bytes.Buffer
+	old := clipboard
+	clipboard = &buf
+	t.Cleanup(func() { clipboard = old })
+
+	j := &joinOps{command: "docker swarm join --token SWMTKN-1-new 10.0.0.1:2377"}
+	m := joinModel(t, j)
+	m.Update(key("r"))
+	inFlight := m.Update(runCmd(m.Update(key("y"))))
+	require.NotNil(t, inFlight)
+	require.Contains(t, ansi.Strip(m.renderJoinDialog(160)), "Rotating the token…")
+
+	for _, k := range []string{"y", "r", "esc"} {
+		require.Nil(t, m.Update(key(k)), "key %q", k)
+	}
+	require.True(t, m.joinDialog)
+	require.False(t, m.confirmDialog.Visible)
+	require.Empty(t, buf.String(), "nothing copied while rotating")
+
+	m.Update(runCmd(inFlight))
+	require.Equal(t, j.command, m.joinCommand)
+	require.Nil(t, runCmd(m.Update(key("y"))))
+	require.Contains(t, buf.String(), base64.StdEncoding.EncodeToString([]byte(j.command)))
 }

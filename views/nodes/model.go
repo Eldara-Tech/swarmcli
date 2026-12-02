@@ -60,6 +60,8 @@ type Model struct {
 	joinRole          swarm.NodeRole // Role the shown join command is for
 	joinCommand       string         // Command a new host runs to join the swarm
 	joinStatus        string         // Outcome of the last copy or rotation, shown in the dialog
+	joinRotating      bool           // Whether a rotation of joinRole's token is in flight
+	rotateConfirm     bool           // Whether the confirmation showing asks to rotate the join token
 }
 
 // joinRoles are the Add node role picker's options, in display order.
