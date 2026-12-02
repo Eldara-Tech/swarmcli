@@ -100,7 +100,8 @@ func (m *Model) renderAvailabilityDialog() string {
 
 // renderChoiceDialog renders a pick-one list of options with selected highlighted
 func renderChoiceDialog(title string, options []string, selected int) string {
-	contentWidth := 40
+	helpText := "↑/↓ Navigate • Enter Confirm • Esc Cancel"
+	contentWidth := lipgloss.Width(helpText) + 2 // the help's padding
 
 	titleStyle := dialog.TitleStyle.Width(contentWidth)
 	optionStyle := dialog.ItemStyle.Width(contentWidth)
@@ -121,7 +122,6 @@ func renderChoiceDialog(title string, options []string, selected int) string {
 		}
 	}
 
-	helpText := "↑/↓ Navigate • Enter Confirm • Esc Cancel"
 	lines = append(lines, helpStyle.Render(helpText))
 
 	content := strings.Join(lines, "\n")
