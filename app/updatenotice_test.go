@@ -48,6 +48,9 @@ func TestUpdateNoticeMessage_UnlicensedBE_ShowsUpsell(t *testing.T) {
 	msg := updateNoticeMessage("v1.9.0")
 	require.Contains(t, msg, installDocsURL)
 	require.Contains(t, msg, "Try Business Edition")
+	// RBAC is the free proxy and SSO is swarmcli-cd's; neither is a BE feature of this binary.
+	require.NotContains(t, msg, "RBAC")
+	require.NotContains(t, msg, "SSO")
 }
 
 // Licensed BE: predicate true → shared copy, no upsell, regardless of build flag.

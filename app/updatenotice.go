@@ -56,6 +56,6 @@ func updateNoticeMessage(latest string) string {
 		return msg
 	}
 	return msg + fmt.Sprintf(
-		"\n\nNeed RBAC, SSO & port-forwarding? Try Business Edition →\n%s",
+		"\n\nNeed shell access, secret reveal & port-forwarding? Try Business Edition →\n%s",
 		installDocsURLBusiness)
 }
