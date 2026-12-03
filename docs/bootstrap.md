@@ -81,7 +81,7 @@ outage would be restarted into a crash loop.
 agent and the agent-manager, and protected against accidental deletion from the
 TUI. When the renewer is deployed it gets a second overlay of its own,
 `swarmcli-renewal-net`, which is deliberately **not** internal: it is the only
-network in the stack with a route off the cluster, and the renewer is the only
+network the stack creates with a route off the cluster, and the renewer is the only
 service on it. The rbac-proxy can reach off the cluster too, because it
 publishes its port; that is the route to a PostgreSQL outside the swarm.
 
@@ -184,8 +184,9 @@ is hidden as you type and stored as the `_database-url` secret, so
 `docker service inspect` does not show the password. Use `sslmode=verify-full`
 unless the database is reachable only on a private overlay.
 
-Before anything is deployed, bootstrap checks the URL from the proxy's manager
-and network: a short-lived service, `<stack>_db-check`, connects with it,
+Before anything else is created, bootstrap checks the URL from the proxy's
+manager — on the chosen network, for a PostgreSQL inside the swarm: a
+short-lived service, `<stack>_db-check`, connects with it,
 creates the proxy's tables and is removed. If the check fails, bootstrap stops
 with the database's own error — a wrong password, a host it cannot reach — and
 deploys nothing. The database user therefore needs the right to create tables.
@@ -199,8 +200,11 @@ original (non-managed) context, or SSH access to a manager, to reach the swarm
 and the database in that case.
 
 A re-bootstrap (`--force`, `--migrate`) keeps the database the deployed proxy
-runs on, with its URL and network; a different `--db`, URL or network is
-refused. To move an existing SQLite deployment onto PostgreSQL, follow the
+runs on, with its URL and network, and does not ask about it; a different
+`--db`, URL or network is refused. If the stack is not running but its `_database-url` secret is still
+there, bootstrap does not fall back to SQLite: pass `--db postgres` to deploy on
+it again (the URL is reused unless you give a new one), or remove the secret
+to start on SQLite. To move an existing SQLite deployment onto PostgreSQL, follow the
 rbac-proxy's [SQLite to PostgreSQL guide](https://github.com/Eldara-Tech/swarmcli-rbac-proxy/blob/main/docs/sqlite-to-postgres.md).
 
 ## CLI flags
@@ -213,7 +217,7 @@ rbac-proxy's [SQLite to PostgreSQL guide](https://github.com/Eldara-Tech/swarmcl
 | `--port N` | Use port `N` (1–65535). Skips the interactive prompt; needs `--node-id`. |
 | `--node-id ID` | The manager to pin the proxy to (`docker node ls`). Required with `--port`; with `--db`, skips the node picker in the interactive view. |
 | `--db TYPE` | `sqlite` or `postgres` — see [Database](#database). Without it the interactive view asks, a fresh run with `--port` uses SQLite, and a re-bootstrap keeps the deployed database. |
-| `--db-url-file PATH` | With `--db postgres --port`: read the PostgreSQL URL from this file, so the password stays out of shell history. |
+| `--db-url-file PATH` | With `--db postgres --port`: read the PostgreSQL URL from this file, so the password is not typed into the command bar. |
 | `--db-network NAME` | With `--db postgres --port`: the overlay network to join for a PostgreSQL inside the swarm. Omit it for one outside. |
 | `--host H` | Pre-fill or override the proxy host. Pre-fills the field in the interactive prompt; combined with `--port`, runs unattended. See [Host autodetection](#host-autodetection). |
 | `--force` | Redeploy even if the stack is already running. **Not recommended on a live cluster** — see [Re-bootstrap](#re-bootstrap-and-teardown). |
