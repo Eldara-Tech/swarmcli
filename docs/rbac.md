@@ -17,7 +17,7 @@ flowchart LR
   user["TUI session<br/>or Docker CLI"]
   cert["Client cert<br/>CN = username"]
   proxy["rbac-proxy"]
-  store["SQLite store<br/>(proxy-data volume)"]
+  store["User store<br/>(SQLite on proxy-data, or PostgreSQL)"]
   docker[("Docker API")]
 
   user -- "presents" --> cert
@@ -105,8 +105,8 @@ Subcommands:
 | `swcproxy binding ls` / `binding add <user> <role>` / `binding rm <id>` | List, add or remove user→role bindings. The last binding granting `admin` cannot be removed. |
 | `swcproxy audit ls [--limit N]` | List the audit log (default 50). |
 
-All commands operate on the SQLite store mounted on the `proxy-data`
-volume. Changes take effect immediately.
+All commands operate on the proxy's store — SQLite on the `proxy-data`
+volume, or [PostgreSQL](bootstrap.md#database). Changes take effect immediately.
 
 ## Onboarding a new user
 
@@ -198,4 +198,5 @@ re-add is the pragmatic path.
 
 Every API call through the rbac-proxy is recorded; `swcproxy audit ls`
 shows the most recent entries. Audit retention is bounded by the
-`proxy-data` volume — back up the volume if you need long-term retention.
+store — back up the `proxy-data` volume, or your PostgreSQL database, if you
+need long-term retention.

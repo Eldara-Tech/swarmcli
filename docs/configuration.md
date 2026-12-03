@@ -182,7 +182,7 @@ are useful to know when operating the deployment:
 | `PROXY_INTERNAL_LISTEN` | Plaintext loopback listener for management calls. | `127.0.0.1:2375`. |
 | `PROXY_DOCKER_SOCKET` | Backend socket. | `/var/run/docker.sock`. |
 | `PROXY_AGENT_MANAGER_URL` | Where the proxy reaches the agent-manager. | `tcp://swarmcli-infra_agent-manager:8080`. |
-| `PROXY_STORE` / `PROXY_DATABASE_PATH` | User/role store. | `sqlite` at `/data/proxy.db` (volume `proxy-data`). |
+| `PROXY_STORE` / `PROXY_DATABASE_PATH` / `PROXY_DATABASE_URL_FILE` | User/role store. | `sqlite` at `/data/proxy.db` (volume `proxy-data`), or `postgres` with its URL from the `_database-url` secret and backups in `/data/backup` (`PROXY_BACKUP_DIR`) — see [Database](bootstrap.md#database). |
 | `PROXY_TLS_*` | TLS material — server cert/key, client CA cert/key. | Mounted from Docker secrets. |
 | `PROXY_ADMIN_TOKEN_FILE` | Bearer token for the management API. | Mounted from the `_admin-token` secret. |
 | `PROXY_EXTERNAL_URL` | URL embedded into onboarding bundles. | `tcp://<host>:<port>`. |
