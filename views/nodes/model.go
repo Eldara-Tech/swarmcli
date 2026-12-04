@@ -14,6 +14,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/docker/docker/api/types/swarm"
 )
 
 type SortField int
@@ -52,7 +53,19 @@ type Model struct {
 	labelRemoveNodeID     string   // Node ID for label remove
 	labelRemoveSelection  int      // Currently selected label to remove
 	labelRemoveLabels     []string // List of "key=value" strings
+
+	joinRoleDialog    bool           // Whether the Add node role picker is visible
+	joinRoleSelection int            // Currently selected role in joinRoles
+	joinDialog        bool           // Whether the join command dialog is visible
+	joinRole          swarm.NodeRole // Role the shown join command is for
+	joinCommand       string         // Command a new host runs to join the swarm
+	joinStatus        string         // Outcome of the last copy or rotation, shown in the dialog
+	joinRotating      bool           // Whether a rotation of joinRole's token is in flight
+	rotateConfirm     bool           // Whether the confirmation showing asks to rotate the join token
 }
+
+// joinRoles are the Add node role picker's options, in display order.
+var joinRoles = []swarm.NodeRole{swarm.NodeRoleWorker, swarm.NodeRoleManager}
 
 func New(width, height int) *Model {
 	vp := viewport.New(width, height)
@@ -119,6 +132,7 @@ func (m *Model) ShortHelpItems() []helpbar.HelpEntry {
 	return []helpbar.HelpEntry{
 		{Key: "i", Desc: "Inspect"},
 		{Key: "p", Desc: "ps"},
+		{Key: "n", Desc: "Add node"},
 		{Key: "a", Desc: "Availability"},
 		{Key: "Ctrl+L", Desc: "Add label"},
 		{Key: "Ctrl+R", Desc: "Remove label"},
@@ -133,7 +147,8 @@ func (m *Model) ShortHelpItems() []helpbar.HelpEntry {
 
 // CapturesInput reports whether the view is currently capturing all keyboard input.
 func (m *Model) CapturesInput() bool {
-	return m.confirmDialog.Visible || m.errorDialogActive || m.availabilityDialog || m.labelInputDialog || m.labelRemoveDialog
+	return m.confirmDialog.Visible || m.errorDialogActive || m.availabilityDialog || m.labelInputDialog || m.labelRemoveDialog ||
+		m.joinRoleDialog || m.joinDialog
 }
 
 func (m *Model) loadNodes() []docker.NodeEntry {

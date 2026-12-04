@@ -48,6 +48,8 @@ type mockNodeOps struct {
 	addNodeLabelFn                     func(ctx context.Context, nodeID, key, value string) error
 	removeNodeLabelFn                  func(ctx context.Context, nodeID, key string) error
 	removeNodeFn                       func(ctx context.Context, nodeID string, force bool) error
+	joinCommandFn                      func(ctx context.Context, role swarm.NodeRole) (string, error)
+	rotateJoinTokenFn                  func(ctx context.Context, role swarm.NodeRole) error
 }
 
 func (m *mockNodeOps) GetNodeIDToHostnameMapFromDocker(ctx context.Context) (map[string]string, error) {
@@ -70,6 +72,12 @@ func (m *mockNodeOps) RemoveNodeLabel(ctx context.Context, nodeID, key string) e
 }
 func (m *mockNodeOps) RemoveNode(ctx context.Context, nodeID string, force bool) error {
 	return m.removeNodeFn(ctx, nodeID, force)
+}
+func (m *mockNodeOps) JoinCommand(ctx context.Context, role swarm.NodeRole) (string, error) {
+	return m.joinCommandFn(ctx, role)
+}
+func (m *mockNodeOps) RotateJoinToken(ctx context.Context, role swarm.NodeRole) error {
+	return m.rotateJoinTokenFn(ctx, role)
 }
 
 type mockInspectOps struct {
@@ -144,6 +152,8 @@ func noopNodeOps() *mockNodeOps {
 		addNodeLabelFn:                     func(_ context.Context, _, _, _ string) error { return nil },
 		removeNodeLabelFn:                  func(_ context.Context, _, _ string) error { return nil },
 		removeNodeFn:                       func(_ context.Context, _ string, _ bool) error { return nil },
+		joinCommandFn:                      func(_ context.Context, _ swarm.NodeRole) (string, error) { return "", nil },
+		rotateJoinTokenFn:                  func(_ context.Context, _ swarm.NodeRole) error { return nil },
 	}
 }
 

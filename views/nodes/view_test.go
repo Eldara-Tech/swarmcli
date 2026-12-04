@@ -53,6 +53,25 @@ func TestView_AvailabilityDialog(t *testing.T) {
 	require.Contains(t, out, "Availability")
 }
 
+func TestView_ChoiceDialogKeepsHelpOnOneLine(t *testing.T) {
+	for name, open := range map[string]func(m *Model){
+		"availability": func(m *Model) { m.availabilityDialog = true },
+		"join role":    func(m *Model) { m.joinRoleDialog = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := testModel()
+			m.Visible = true
+			m.ready = true
+			loadNodes(m, fakeNodes("n1"))
+			m.List.Viewport.Width = 80
+			m.List.Viewport.Height = 20
+			open(m)
+			out := ansi.Strip(m.View())
+			require.Contains(t, out, "↑/↓ Navigate • Enter Confirm • Esc Cancel")
+		})
+	}
+}
+
 func TestView_LabelInputDialog(t *testing.T) {
 	m := testModel()
 	m.Visible = true

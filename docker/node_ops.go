@@ -18,6 +18,8 @@ type NodeOps interface {
 	AddNodeLabel(ctx context.Context, nodeID, key, value string) error
 	RemoveNodeLabel(ctx context.Context, nodeID, key string) error
 	RemoveNode(ctx context.Context, nodeID string, force bool) error
+	JoinCommand(ctx context.Context, role swarm.NodeRole) (string, error)
+	RotateJoinToken(ctx context.Context, role swarm.NodeRole) error
 }
 
 type defaultNodeOps struct{}
@@ -42,4 +44,10 @@ func (defaultNodeOps) RemoveNodeLabel(ctx context.Context, nodeID, key string) e
 }
 func (defaultNodeOps) RemoveNode(ctx context.Context, nodeID string, force bool) error {
 	return RemoveNode(ctx, nodeID, force)
+}
+func (defaultNodeOps) JoinCommand(ctx context.Context, role swarm.NodeRole) (string, error) {
+	return JoinCommand(ctx, role)
+}
+func (defaultNodeOps) RotateJoinToken(ctx context.Context, role swarm.NodeRole) error {
+	return RotateJoinToken(ctx, role)
 }
