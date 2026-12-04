@@ -15,6 +15,8 @@ import (
 	inspectview "github.com/Eldara-Tech/swarmcli/v2/views/inspect"
 	servicesview "github.com/Eldara-Tech/swarmcli/v2/views/services"
 	"github.com/Eldara-Tech/swarmcli/v2/views/view"
+	"io"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -22,6 +24,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/docker/docker/api/types/swarm"
+	"github.com/muesli/termenv"
 )
 
 const userActionTimeout = 15 * time.Second
@@ -50,10 +53,22 @@ func (m *Model) getFreshNodeState(nodeID string) *docker.NodeEntry {
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case confirmdialog.ResultMsg:
+		// Taken before the cancel check, so a cancelled rotation does not
+		// carry over to the next confirmation.
+		rotate := m.rotateConfirm
+		m.rotateConfirm = false
 		if !msg.Confirmed {
 			// User cancelled, just close the dialog
 			m.confirmDialog.Visible = false
 			return nil
+		}
+
+		// Rotating does not depend on the selected row, which a filter can
+		// leave empty.
+		if rotate {
+			m.joinRotating = true
+			m.joinStatus = "Rotating the token…"
+			return m.joinCommandCmd(m.joinRole, true)
 		}
 
 		if m.List.Cursor < len(m.List.Filtered) {
@@ -187,6 +202,36 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		m.labelRemoveDialog = false
 		return m.LoadNodesCmd()
 
+	case JoinCommandMsg:
+		m.joinRotating = false
+		m.joinDialog = true
+		m.joinRole = msg.Role
+		m.joinCommand = msg.Command
+		m.joinStatus = ""
+		if msg.Rotated {
+			m.joinStatus = "Token rotated; the previous one no longer joins"
+		}
+		return nil
+
+	case JoinCommandErrorMsg:
+		// Close the join dialog too: after a rotation it would show a
+		// command whose token no longer works.
+		m.joinRotating = false
+		m.joinDialog = false
+		m.confirmDialog.Visible = true
+		m.confirmDialog.ErrorMode = true
+		m.confirmDialog.Message = fmt.Sprintf("Failed to get join command:\n%v", msg.Error)
+		return nil
+
+	case RotateJoinTokenErrorMsg:
+		// The join dialog stays open behind the error: its token still works.
+		m.joinRotating = false
+		m.joinStatus = ""
+		m.confirmDialog.Visible = true
+		m.confirmDialog.ErrorMode = true
+		m.confirmDialog.Message = fmt.Sprintf("Failed to rotate join token:\n%v", msg.Error)
+		return nil
+
 	case Msg:
 		l().Infof("NodesView: Received Msg with %d entries", len(msg.Entries))
 		// Update the hash with new data
@@ -269,6 +314,14 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 		if m.confirmDialog.Visible {
 			return m.confirmDialog.Update(msg)
+		}
+
+		if m.joinRoleDialog {
+			return m.handleJoinRoleDialogKey(msg)
+		}
+
+		if m.joinDialog {
+			return m.handleJoinDialogKey(msg)
 		}
 
 		// --- normal mode ---
@@ -451,6 +504,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			}
 			m.applySorting()
 			return nil
+		case "n":
+			m.joinRoleDialog = true
+			m.joinRoleSelection = 0
 		case "a":
 			if m.List.Cursor < len(m.List.Filtered) {
 				node := m.List.Filtered[m.List.Cursor]
@@ -736,6 +792,81 @@ func (m *Model) handleLabelRemoveDialogKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// handleJoinRoleDialogKey handles key presses when the Add node role picker is visible
+func (m *Model) handleJoinRoleDialogKey(msg tea.KeyMsg) tea.Cmd {
+	switch msg.String() {
+	case "up", "k":
+		if m.joinRoleSelection > 0 {
+			m.joinRoleSelection--
+		}
+	case "down", "j":
+		if m.joinRoleSelection < len(joinRoles)-1 {
+			m.joinRoleSelection++
+		}
+	case "enter":
+		m.joinRoleDialog = false
+		return m.joinCommandCmd(joinRoles[m.joinRoleSelection], false)
+	case "esc":
+		m.joinRoleDialog = false
+	}
+	return nil
+}
+
+// handleJoinDialogKey handles key presses when the join command dialog is visible
+func (m *Model) handleJoinDialogKey(msg tea.KeyMsg) tea.Cmd {
+	if m.joinRotating {
+		// The shown token is being replaced: copying it would copy a dead
+		// token, and closing would hide whether the rotation worked. The
+		// outcome arrives within userActionTimeout.
+		return nil
+	}
+	switch msg.String() {
+	case "y":
+		// Nothing reports whether the terminal acted on it.
+		m.joinStatus = "Sent to the clipboard (OSC 52; some terminals ignore it)"
+		return copyToClipboard(m.joinCommand)
+	case "r":
+		m.rotateConfirm = true
+		m.confirmDialog.Visible = true
+		m.confirmDialog.ErrorMode = false
+		m.confirmDialog.Message = fmt.Sprintf("Rotate the %s join token?\nHosts can no longer join with the current one. Nodes already in the swarm are unaffected.", m.joinRole)
+	case "esc":
+		m.joinDialog = false
+	}
+	return nil
+}
+
+// joinCommandCmd reads the command that joins a new host as role, rotating
+// role's token first when rotate is set.
+func (m *Model) joinCommandCmd(role swarm.NodeRole, rotate bool) tea.Cmd {
+	nodeOps := m.deps.Nodes
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), userActionTimeout)
+		defer cancel()
+		if rotate {
+			if err := nodeOps.RotateJoinToken(ctx, role); err != nil {
+				return RotateJoinTokenErrorMsg{Error: err}
+			}
+		}
+		command, err := nodeOps.JoinCommand(ctx, role)
+		if err != nil {
+			return JoinCommandErrorMsg{Error: err}
+		}
+		return JoinCommandMsg{Role: role, Command: command, Rotated: rotate}
+	}
+}
+
+// clipboard receives the OSC 52 sequence that asks the terminal to copy a join
+// command. It is the terminal Bubble Tea renders to; tests replace it.
+var clipboard io.Writer = os.Stdout
+
+func copyToClipboard(text string) tea.Cmd {
+	return func() tea.Msg {
+		termenv.NewOutput(clipboard).Copy(text)
+		return nil
+	}
+}
+
 // HelpContent implements the app's optional help-screen contract: "?" is
 // handled centrally, and a view carrying its own screen supplies it here.
 func (m *Model) HelpContent() []helpview.HelpCategory { return GetNodesHelpContent() }
@@ -748,6 +879,7 @@ func GetNodesHelpContent() []helpview.HelpCategory {
 			Items: []helpview.HelpItem{
 				{Keys: "<i>", Description: "Inspect node"},
 				{Keys: "<p>", Description: "Show services on node"},
+				{Keys: "<n>", Description: "Add node (join command)"},
 				{Keys: "<a>", Description: "Change availability"},
 				{Keys: "<ctrl+l>", Description: "Add label to node"},
 				{Keys: "<ctrl+r>", Description: "Remove label from node"},

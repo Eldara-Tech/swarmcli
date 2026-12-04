@@ -6,6 +6,8 @@ package nodesview
 import (
 	"github.com/Eldara-Tech/swarmcli/v2/docker"
 	"time"
+
+	"github.com/docker/docker/api/types/swarm"
 )
 
 type Msg struct {
@@ -79,3 +81,21 @@ type RemoveLabelErrorMsg struct {
 
 // RemoveLabelSuccessMsg indicates a label was successfully removed from a node.
 type RemoveLabelSuccessMsg struct{}
+
+// JoinCommandMsg carries the command a new host runs to join the swarm as Role.
+// Rotated is set when Role's token was rotated just before it was read.
+type JoinCommandMsg struct {
+	Role    swarm.NodeRole
+	Command string
+	Rotated bool
+}
+
+// JoinCommandErrorMsg reports an error occurred while reading a join command.
+type JoinCommandErrorMsg struct {
+	Error error
+}
+
+// RotateJoinTokenErrorMsg reports an error occurred while rotating a join token.
+type RotateJoinTokenErrorMsg struct {
+	Error error
+}
