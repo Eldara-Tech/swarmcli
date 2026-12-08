@@ -76,6 +76,15 @@ func TestSuggest_EmptyPrefix(t *testing.T) {
 	require.Contains(t, suggestions, "test_suggest_empty")
 }
 
+func TestSuggest_Sorted(t *testing.T) {
+	Register(&mockCommand{name: "test_sorted_b"})
+	Register(&mockCommand{name: "test_sorted_ab"})
+	Register(&mockCommand{name: "test_sorted_a"})
+	defer cleanup("test_sorted_a", "test_sorted_ab", "test_sorted_b")
+
+	require.Equal(t, []string{"test_sorted_a", "test_sorted_ab", "test_sorted_b"}, Suggest("test_sorted_"))
+}
+
 func TestSuggest_NoMatch(t *testing.T) {
 	suggestions := Suggest("zzz_no_match_prefix")
 	sort.Strings(suggestions) // deterministic

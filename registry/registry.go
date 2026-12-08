@@ -80,7 +80,7 @@ func PrimaryCommands() []CommandWithAliases {
 	return out
 }
 
-// Suggest returns all command names that start with a given prefix
+// Suggest returns all command names that start with a given prefix, sorted
 func Suggest(prefix string) []string {
 	var out []string
 	for name := range apiRegistry {
@@ -88,5 +88,6 @@ func Suggest(prefix string) []string {
 			out = append(out, name)
 		}
 	}
+	sort.Strings(out)
 	return out
 }
