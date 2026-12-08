@@ -21,6 +21,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		switch msg.String() {
 		case "enter":
 			val := strings.TrimSpace(m.input.Value())
+			// Accept the completion View shows inline.
+			if val != "" && len(m.suggestions) > 0 && strings.HasPrefix(m.suggestions[m.selected], val) {
+				val = m.suggestions[m.selected]
+			}
 			m.Hide()
 			return func() tea.Msg { return SubmitMsg{Command: val} }
 

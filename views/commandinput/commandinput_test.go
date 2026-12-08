@@ -147,3 +147,54 @@ func TestView_Active_ShowsInput(t *testing.T) {
 	require.Contains(t, out, "test")
 	require.Contains(t, out, ">")
 }
+
+func typeText(m *Model, s string) {
+	for _, r := range s {
+		m.Update(key(string(r)))
+	}
+}
+
+func submitted(t *testing.T, m *Model) string {
+	t.Helper()
+	sub, ok := runCmd(m.Update(key("enter"))).(SubmitMsg)
+	require.True(t, ok)
+	return sub.Command
+}
+
+func TestEnter_AcceptsInlineSuggestion(t *testing.T) {
+	m := New()
+	m.Show()
+	typeText(m, "st")
+	require.Equal(t, "stack", submitted(t, m))
+}
+
+func TestEnter_AcceptsArrowSelectedSuggestion(t *testing.T) {
+	m := New()
+	m.Show()
+	m.input.SetValue("s")
+	m.suggestions = []string{"secret", "service", "svc"}
+	m.selected = 0
+
+	m.Update(key("down"))
+	require.Equal(t, "service", submitted(t, m))
+}
+
+func TestEnter_ExactNameIsTheDefault(t *testing.T) {
+	m := New()
+	m.Show()
+	typeText(m, "q") // "quit" also matches
+	require.Equal(t, "q", submitted(t, m))
+}
+
+func TestEnter_NoSuggestion_SubmitsTypedText(t *testing.T) {
+	m := New()
+	m.Show()
+	typeText(m, "ctx foo")
+	require.Equal(t, "ctx foo", submitted(t, m))
+}
+
+func TestEnter_EmptyInput_SubmitsNothing(t *testing.T) {
+	m := New()
+	m.Show()
+	require.Equal(t, "", submitted(t, m))
+}
