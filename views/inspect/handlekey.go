@@ -7,6 +7,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+// horizontalStep is how many columns ←/→ scroll, the same as the logs view.
+const horizontalStep = 10
+
 func handleNormalKey(m *Model, k tea.KeyMsg) tea.Cmd {
 	switch k.String() {
 	case "esc":
@@ -25,6 +28,13 @@ func handleNormalKey(m *Model, k tea.KeyMsg) tea.Cmd {
 		m.viewport.ScrollUp(m.viewport.Height)
 	case "pgdown":
 		m.viewport.ScrollDown(m.viewport.Height)
+	case "left", "h":
+		m.viewport.ScrollLeft(horizontalStep)
+	case "right", "l":
+		m.viewport.ScrollRight(horizontalStep)
+	case "w":
+		m.wrap = !m.wrap
+		m.updateViewport()
 	case "r":
 		if m.Format == "raw" {
 			m.SetFormat("yml")

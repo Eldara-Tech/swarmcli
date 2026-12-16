@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
@@ -54,7 +55,7 @@ func (m *Model) SetContent(content string) {
 	if m.Format == "raw" {
 		// raw mode bypasses parsing entirely
 		m.Root = nil
-		m.viewport.SetContent(content)
+		m.updateViewport()
 		return
 	}
 
@@ -88,11 +89,28 @@ func (m *Model) updateViewport() {
 		if m.SearchTerm != "" {
 			content = highlightInContent(content, m.SearchTerm)
 		}
-		m.viewport.SetContent(content)
+		m.setViewportContent(content)
 		return
 	}
 	content := m.renderYAML()
-	m.viewport.SetContent(content)
+	m.setViewportContent(content)
+}
+
+// setViewportContent hands content to the viewport, wrapped when wrap is on.
+// The viewport keeps its horizontal offset across SetContent and resizes, so
+// lines shorter than before would be scrolled out of sight; ScrollLeft(0)
+// clamps the offset to what the new content and width allow.
+func (m *Model) setViewportContent(content string) {
+	m.viewport.SetContent(m.wrapped(content))
+	m.viewport.ScrollLeft(0)
+}
+
+// wrapped folds s at the viewport's width when wrap is on.
+func (m *Model) wrapped(s string) string {
+	if !m.wrap {
+		return s
+	}
+	return ansi.Wrap(s, m.viewport.Width, "")
 }
 
 // renderedLine holds both the plain-text and styled versions of a YAML line.
@@ -275,8 +293,17 @@ func (m *Model) scrollToMatch() {
 	if len(m.searchMatches) == 0 {
 		return
 	}
+	// A match is a line index; with wrap on, each line before it may take
+	// several rows.
 	idx := m.searchMatches[m.searchIndex]
-	offset := idx - m.viewport.Height/2
+	row := 0
+	for i, line := range m.visiblePlainLines() {
+		if i == idx {
+			break
+		}
+		row += strings.Count(m.wrapped(line), "\n") + 1
+	}
+	offset := row - m.viewport.Height/2
 	if offset < 0 {
 		offset = 0
 	}
