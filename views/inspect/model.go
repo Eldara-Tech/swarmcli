@@ -38,6 +38,9 @@ type Model struct {
 	RawContent string
 	ParseError string
 
+	// wrap folds long lines at the viewport's width; off, ←/→ scroll them.
+	wrap bool
+
 	// app-level "/" filter — hides non-matching lines
 	filterQuery   string
 	searchMatches []int
@@ -56,12 +59,7 @@ func New(width, height int, format Format) *Model {
 
 func (m *Model) SetFormat(format Format) {
 	m.Format = format
-
-	if m.Format == FormatRaw {
-		m.viewport.SetContent(m.RawContent)
-	} else {
-		m.updateViewport()
-	}
+	m.updateViewport()
 }
 
 func (m *Model) Init() tea.Cmd { return nil }
@@ -113,9 +111,12 @@ func (m *Model) ShortHelpItems() []helpbar.HelpEntry {
 	}
 	entries = append(entries,
 		helpbar.HelpEntry{Key: "r", Desc: "Toggle raw"},
-		helpbar.HelpEntry{Key: "esc", Desc: "Close"},
+		helpbar.HelpEntry{Key: "w", Desc: "Toggle wrap"},
 	)
-	return entries
+	if !m.wrap {
+		entries = append(entries, helpbar.HelpEntry{Key: "←/→", Desc: "Scroll"})
+	}
+	return append(entries, helpbar.HelpEntry{Key: "esc", Desc: "Close"})
 }
 
 func (m *Model) OnEnter() tea.Cmd {

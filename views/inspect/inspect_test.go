@@ -26,6 +26,10 @@ func key(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyUp}
 	case "down":
 		return tea.KeyMsg{Type: tea.KeyDown}
+	case "left":
+		return tea.KeyMsg{Type: tea.KeyLeft}
+	case "right":
+		return tea.KeyMsg{Type: tea.KeyRight}
 	case "pgup":
 		return tea.KeyMsg{Type: tea.KeyPgUp}
 	case "pgdown":
@@ -382,4 +386,137 @@ func TestGrowingTheFrameLeavesNoBlankRows(t *testing.T) {
 	rows := strings.Split(m.FrameContent(), "\n")
 	require.Len(t, rows, 37)
 	require.Contains(t, rows[len(rows)-1], "line-199")
+}
+
+// --- Long lines (#758) ---
+
+// longJSON has a value wider than the 40-column viewport of longModel, ending
+// in a marker the cut-off line does not show, and a short value after it.
+var longJSON = `{"env":["X=` + strings.Repeat("a", 60) + `END","short=1"]}`
+
+func longModel(format Format) *Model {
+	m := New(40, 5, format)
+	m.SetContent(longJSON)
+	m.ready = true
+	return m
+}
+
+func press(m *Model, k string, times int) {
+	for range times {
+		m.Update(key(k))
+	}
+}
+
+func helpKeys(m *Model) map[string]bool {
+	keys := make(map[string]bool)
+	for _, item := range m.ShortHelpItems() {
+		keys[item.Key] = true
+	}
+	return keys
+}
+
+// TestKey_LeftRight_ScrollLongLine — a line wider than the frame was cut off,
+// and no key reached the rest of it.
+func TestKey_LeftRight_ScrollLongLine(t *testing.T) {
+	for _, keys := range [][2]string{{"left", "right"}, {"h", "l"}} {
+		t.Run(keys[1], func(t *testing.T) {
+			m := longModel(FormatYAML)
+			require.NotContains(t, m.FrameContent(), "END")
+
+			press(m, keys[1], 6)
+			require.Contains(t, m.FrameContent(), "END")
+			require.NotContains(t, m.FrameContent(), "env")
+
+			press(m, keys[0], 6)
+			require.Contains(t, m.FrameContent(), "env")
+			require.NotContains(t, m.FrameContent(), "END")
+		})
+	}
+}
+
+func TestKey_W_TogglesWrap(t *testing.T) {
+	m := longModel(FormatYAML)
+	require.True(t, helpKeys(m)["←/→"])
+
+	m.Update(key("w"))
+	require.Contains(t, m.FrameContent(), "END")
+	require.Contains(t, m.FrameContent(), "env")
+	require.True(t, helpKeys(m)["w"])
+	require.False(t, helpKeys(m)["←/→"])
+
+	m.Update(key("w"))
+	require.NotContains(t, m.FrameContent(), "END")
+	require.True(t, helpKeys(m)["←/→"])
+}
+
+// TestWrap_RawMode — raw content reached the viewport without going through
+// updateViewport, so it would have skipped the wrap.
+func TestWrap_RawMode(t *testing.T) {
+	t.Run("load", func(t *testing.T) {
+		m := New(40, 5, FormatRaw)
+		m.Update(key("w"))
+		m.SetContent(longJSON)
+		require.Contains(t, m.FrameContent(), "END")
+	})
+	t.Run("toggle", func(t *testing.T) {
+		m := longModel(FormatYAML)
+		m.Update(key("w"))
+		m.Update(key("r"))
+		require.Equal(t, FormatRaw, m.Format)
+		require.Contains(t, m.FrameContent(), "END")
+	})
+}
+
+// TestScrollOffset_FollowsContent — the viewport keeps its horizontal offset
+// across new content and a resize, so lines shorter than the offset went blank.
+func TestScrollOffset_FollowsContent(t *testing.T) {
+	t.Run("filter", func(t *testing.T) {
+		m := longModel(FormatYAML)
+		press(m, "right", 6)
+		m.ApplySearchQuery("short")
+		require.Contains(t, m.FrameContent(), "short=1")
+	})
+	t.Run("resize", func(t *testing.T) {
+		m := longModel(FormatYAML)
+		press(m, "right", 6)
+		m.Update(tea.WindowSizeMsg{Width: 200, Height: 10})
+		require.Contains(t, m.FrameContent(), "env")
+		require.Contains(t, m.FrameContent(), "END")
+	})
+}
+
+// TestKey_Left_ContentThatFits — the viewport clamps a scroll left over content
+// narrower than itself to a negative offset; nothing may move or go missing.
+func TestKey_Left_ContentThatFits(t *testing.T) {
+	m := testModel()
+	m.SetContent(testJSON)
+	m.ready = true
+	before := m.FrameContent()
+
+	press(m, "left", 3)
+	require.Equal(t, before, m.FrameContent())
+
+	m.SetContent(longJSON)
+	require.Contains(t, m.FrameContent(), "env")
+}
+
+// TestSearch_WrapScrollsToMatchRow — a match is a line index, but wrapped lines
+// take several rows each, so the viewport scrolled to a row above the match.
+func TestSearch_WrapScrollsToMatchRow(t *testing.T) {
+	var values []string
+	for range 10 {
+		values = append(values, `"`+strings.Repeat("a", 100)+`"`)
+	}
+	m := New(40, 5, FormatYAML)
+	m.SetContent(`{"list":[` + strings.Join(values, ",") + `,"needle"]}`)
+	m.ready = true
+	m.Update(key("w"))
+
+	m.Update(key("ctrl+f"))
+	for _, r := range "needle" {
+		m.Update(key(string(r)))
+	}
+	m.Update(key("enter"))
+	require.Len(t, m.searchMatches, 1)
+	require.Contains(t, m.FrameContent(), "needle")
 }
