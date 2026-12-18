@@ -46,7 +46,7 @@ const lintRelease = "lint"
 //
 // files and sets are extra values layered over the chart defaults for the render
 // check, exactly as `charts template -f/--set` would: a chart that requires an
-// input it deliberately leaves undefaulted (a {{ required }} / {{ fail }} guard)
+// input it deliberately leaves undefaulted (a {{ fail }} guard)
 // cannot render from bare defaults, so linting it needs the same values a real
 // install would supply. Pass nil for both to lint against defaults alone.
 //

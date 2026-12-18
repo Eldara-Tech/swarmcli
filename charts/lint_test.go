@@ -91,7 +91,7 @@ func TestLintBrokenTemplateIsAnError(t *testing.T) {
 	require.Contains(t, messages(findings), "toYamlPretty")
 }
 
-// A chart with a required, undefaulted input (a {{ fail }} / {{ required }}
+// A chart with a required, undefaulted input (a {{ fail }}
 // guard) cannot render from bare defaults — so lint must accept the same values
 // an install would supply, or it flags a working chart as broken. This is the
 // renovate case found by linting the real charts.

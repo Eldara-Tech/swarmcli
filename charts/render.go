@@ -129,7 +129,7 @@ func noValue(v any, at string) (string, bool) {
 }
 
 // renderOne parses every template in the chart (so cross-file named templates
-// and {{ template }} / {{ include }} references resolve) and executes the named
+// and {{ template }} references resolve) and executes the named
 // one against ctx.
 func renderOne(ch *Chart, name string, ctx RenderContext) (string, error) {
 	tmpl := template.New(name).Funcs(renderFuncs()).Funcs(extraFuncs())
@@ -147,7 +147,7 @@ func renderOne(ch *Chart, name string, ctx RenderContext) (string, error) {
 }
 
 // renderString parses all of the chart's templates into a set (so named
-// helpers / {{ include }} resolve) plus an extra template `src` under `name`,
+// helpers resolve) plus an extra template `src` under `name`,
 // then executes `src` against ctx. Used to render auxiliary files such as
 // requirements.yaml with the same engine, functions, and context as the manifest.
 func renderString(ch *Chart, name, src string, ctx RenderContext) (string, error) {
@@ -204,8 +204,7 @@ func renderFuncs() template.FuncMap {
 	return fm
 }
 
-// extraFuncs adds Helm-style helpers that Sprig does not provide. "include"
-// renders a named template to a string so it can be piped (e.g. into indent).
+// extraFuncs adds Helm-style helpers that Sprig does not provide.
 func extraFuncs() template.FuncMap {
 	return template.FuncMap{
 		"toYaml": func(v any) (string, error) {
