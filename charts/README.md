@@ -577,6 +577,11 @@ Templates are rendered with Go `text/template` + [Sprig], exposing:
 - `.Release` — `.Name`, `.Namespace`, `.Revision`
 - `.Chart` — `.Name`, `.Version`, `.AppVersion`
 
+The functions are Sprig's, minus `env`, `expandenv` and `getHostByName`, plus
+`toYaml`. Helm's `include`, `required` and `tpl` are not available: guard a
+required value with `{{ fail }}`, and call helpers with `{{ template }}`, whose
+output cannot be piped, so indent inside the helper.
+
 Each `templates/*.yaml` is rendered then **deep-merged** into a single Compose
 document (Compose is one document, unlike Helm's concatenated manifests). Files
 beginning with `_` (e.g. `_helpers.tpl`) define named templates only. The merged
