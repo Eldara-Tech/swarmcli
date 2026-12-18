@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -88,13 +89,15 @@ func TestLoad_NoHomeIsNoPreference(t *testing.T) {
 
 func TestLoad_ReadsTheKeys(t *testing.T) {
 	p := useDir(t)
-	writeConfig(t, p, "mouse: false\ntelemetry: ' OFF '\n")
+	writeConfig(t, p, "mouse: false\ntelemetry: ' OFF '\nai_endpoint: ' http://ollama:11434/v1 '\nai_model: qwen3-coder:30b\n")
 
 	c, err := load()
 	require.NoError(t, err)
 	require.NotNil(t, c.Mouse)
 	require.False(t, *c.Mouse)
 	require.Equal(t, "off", c.Telemetry)
+	require.Equal(t, "http://ollama:11434/v1", c.AIEndpoint)
+	require.Equal(t, "qwen3-coder:30b", c.AIModel)
 }
 
 func TestLoad_MouseSpellings(t *testing.T) {
@@ -199,6 +202,8 @@ func TestSet_FirstWriteCreatesTheTemplate(t *testing.T) {
 	require.Contains(t, got, header)
 	require.Contains(t, got, "\nmouse: false\n")
 	require.Contains(t, got, "\n# telemetry: on\n")
+	require.Contains(t, got, "\n# ai_endpoint: http://localhost:11434/v1\n")
+	require.Contains(t, got, "\n# ai_model: qwen3-coder:30b\n")
 	for _, k := range keys {
 		for _, line := range k.doc {
 			require.Contains(t, got, "# "+line+"\n")
@@ -462,4 +467,60 @@ func TestSet_FailedRenameLeavesNoTrace(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Dir(p))
 	require.NoError(t, err)
 	require.Len(t, entries, 1, "no temporary file left behind")
+}
+
+func writeAIKey(t *testing.T, content string, mode fs.FileMode) string {
+	t.Helper()
+	p := filepath.Join(filepath.Dir(useDir(t)), AIKeyFile)
+	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+	require.NoError(t, os.WriteFile(p, []byte(content), mode))
+	require.NoError(t, os.Chmod(p, mode))
+	return p
+}
+
+func TestAIKey_NoFileOrNoHomeIsNoKey(t *testing.T) {
+	useDir(t)
+	key, err := AIKey()
+	require.NoError(t, err)
+	require.Empty(t, key)
+
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", "")
+	key, err = AIKey()
+	require.NoError(t, err)
+	require.Empty(t, key)
+}
+
+func TestAIKey_ReadsAPrivateFile(t *testing.T) {
+	writeAIKey(t, "  sk-test\n", 0o600)
+	key, err := AIKey()
+	require.NoError(t, err)
+	require.Equal(t, "sk-test", key)
+}
+
+func TestAIKey_RefusesAFileOthersCanRead(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are not checked on Windows")
+	}
+	for _, mode := range []fs.FileMode{0o644, 0o640, 0o604} {
+		p := writeAIKey(t, "sk-test", mode)
+		key, err := AIKey()
+		require.ErrorIs(t, err, ErrAIKeyExposed)
+		require.ErrorContains(t, err, "'"+p+"'")
+		require.NotContains(t, err.Error(), "sk-test")
+		require.Empty(t, key)
+	}
+}
+
+func TestAIKey_UnreadableIsAnError(t *testing.T) {
+	skipAsRoot(t)
+	writeAIKey(t, "sk-test", 0o000)
+	_, err := AIKey()
+	require.ErrorIs(t, err, fs.ErrPermission)
+
+	p := writeAIKey(t, "sk-test", 0o600)
+	require.NoError(t, os.Chmod(filepath.Dir(p), 0o000))
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(p), 0o755) })
+	_, err = AIKey()
+	require.ErrorIs(t, err, fs.ErrPermission)
 }

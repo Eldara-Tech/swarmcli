@@ -22,6 +22,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 
@@ -32,9 +33,16 @@ import (
 
 // The keys this build reads.
 const (
-	KeyMouse     = "mouse"
-	KeyTelemetry = "telemetry"
+	KeyMouse      = "mouse"
+	KeyTelemetry  = "telemetry"
+	KeyAIEndpoint = "ai_endpoint"
+	KeyAIModel    = "ai_model"
 )
+
+// AIKeyFile is the file beside config.yaml that holds the API key AI Diagnose
+// sends. swarmcli never writes it, and config.yaml, which it writes 0644, never
+// holds the key.
+const AIKeyFile = "ai.key"
 
 // ErrUnparseable is a config.yaml that is not a YAML mapping. swarmcli runs on
 // defaults rather than on a guess at what it says, and Set refuses to write over
@@ -51,6 +59,11 @@ type Config struct {
 	// package reads it with the spellings SWARMCLI_TELEMETRY accepts, and keeps
 	// its rule that a value it does not recognise leaves reporting on.
 	Telemetry string
+	// AIEndpoint is the base URL of the OpenAI-compatible API AI Diagnose asks,
+	// and AIModel the model it asks for, both trimmed. An extension reads them;
+	// this build has no AI Diagnose of its own.
+	AIEndpoint string
+	AIModel    string
 }
 
 // keys is every key, in file order, with the comment the first write puts above
@@ -66,6 +79,14 @@ var keys = []struct {
 	{KeyTelemetry, "on", []string{
 		"Usage reporting: on, off (no report, the update check still runs) or none",
 		"(no request at all). SWARMCLI_TELEMETRY overrides it.",
+	}},
+	{KeyAIEndpoint, "http://localhost:11434/v1", []string{
+		"AI Diagnose (Business Edition): base URL of an OpenAI-compatible API, a",
+		"local Ollama for example. The API key goes in ai.key beside this file, mode",
+		"0600, never here. SWARMCLI_AI_ENDPOINT overrides it.",
+	}},
+	{KeyAIModel, "qwen3-coder:30b", []string{
+		"AI Diagnose: the model to ask. SWARMCLI_AI_MODEL overrides it.",
 	}},
 }
 
@@ -145,11 +166,46 @@ func load() (Config, error) {
 			c.Mouse = &on
 		case KeyTelemetry:
 			c.Telemetry = strings.ToLower(strings.TrimSpace(value.Value))
+		case KeyAIEndpoint:
+			c.AIEndpoint = strings.TrimSpace(value.Value)
+		case KeyAIModel:
+			c.AIModel = strings.TrimSpace(value.Value)
 		default:
 			swarmlog.L().Infow("config.yaml: unknown key, kept and ignored", "key", key.Value, "line", key.Line)
 		}
 	}
 	return c, nil
+}
+
+// ErrAIKeyExposed is an ai.key that users other than its owner can read. It is
+// refused rather than sent: a key others can read may already be theirs.
+var ErrAIKeyExposed = errors.New("is readable by other users; chmod 600 it")
+
+// AIKey is the trimmed content of ai.key beside config.yaml, or "" when there is
+// no such file. It is read on every call, so a key written while swarmcli runs
+// is used from the next request on. On Windows, where file modes do not express
+// who can read a file, the mode is not checked.
+func AIKey() (string, error) {
+	p, err := Path()
+	if err != nil {
+		return "", nil // no home directory, so no file
+	}
+	p = filepath.Join(filepath.Dir(p), AIKeyFile)
+	info, err := os.Stat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if perm := info.Mode().Perm(); runtime.GOOS != "windows" && perm&0o077 != 0 {
+		return "", fmt.Errorf("'%s' (mode %04o) %w", p, perm, ErrAIKeyExposed)
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(data)), nil
 }
 
 func parseBool(n *yaml.Node) (value, ok bool) {

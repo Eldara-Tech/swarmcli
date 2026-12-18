@@ -194,9 +194,10 @@ commercial superset that adds:
   per-node agent stack onto your existing Swarm.
 - Per-user RBAC, identity by client certificate, role-gated mutation and
   exec.
-- Thirteen licensed entitlements. Eight in this TUI — shell into a running
+- Fourteen licensed entitlements. Nine in this TUI — shell into a running
   service task, reveal-secret, port-forward, volumes across all nodes, RBAC
-  user management, service health, pull progress and container statistics —
+  user management, service health, pull progress, container statistics and AI
+  Diagnose with your own LLM —
   and five more consumed by swarmcli-cd, because one license covers both
   products. See
   [docs/features.md](docs/features.md#where-the-gates-live).
