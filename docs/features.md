@@ -353,9 +353,11 @@ the model is only asked to explain it. Nothing is sent until you press `Enter`:
 the view first shows the endpoint, the model, the size of the request and which
 values were withheld, and `p` shows the full text that would be sent.
 
-**What is sent**, about that one service: its health verdict, its newest ten
-tasks with their errors and exit codes, the nodes they ran on, its spec and its
-last hundred log lines, 60 KB at most. Every environment variable value is
+**What is sent**, about that one service: its health verdict, any volumes it
+keeps on one node while its placement lets swarm move it (the
+[UNPINNED VOL](volumes.md#volumes-that-stay-on-one-node) column's check), its
+newest ten tasks with their errors and exit codes, the nodes they ran on, its
+spec and its last hundred log lines, 60 KB at most. Every environment variable value is
 replaced by `<redacted>`, and so is the value of every label or log-driver
 option whose key contains `pass`, `secret`, `token`, `key`, `auth`, `users` or
 `credential`. Secrets and configs appear by name; their contents are never
@@ -376,6 +378,10 @@ A URL with no path gets `/v1`, where Ollama, vLLM and OpenAI serve the API, so
 `http://localhost:11434` works as well. An endpoint that needs a key reads it
 from `ai.key` beside `config.yaml`, mode `0600`, or from `SWARMCLI_AI_API_KEY`;
 see [Configuration](configuration.md#configyaml).
+
+When the service has such a volume, the model is told to name it as the cause
+if the failure fits a task that started on an empty volume, and otherwise to
+add one `Risk:` line after its fix.
 
 The model gets no tools: it cannot run anything on your swarm, and a command in
 its answer is text for you to read. The log lines are marked as untrusted data,
