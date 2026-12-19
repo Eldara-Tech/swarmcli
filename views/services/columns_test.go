@@ -426,7 +426,7 @@ func TestExpandedRow_GlobalServiceHasNoSlot(t *testing.T) {
 }
 
 func TestShortImage(t *testing.T) {
-	require.Equal(t, "frontend:v1.3.23", shortImage("dockerhub.esix.hu/eldara-tech/swarmcli-website/frontend:v1.3.23"))
+	require.Equal(t, "frontend:v1.3.23", shortImage("registry.example.com/acme/website/frontend:v1.3.23"))
 	require.Equal(t, "repo:tag", shortImage("host:5000/repo:tag"), "a registry port is not a path separator")
 	require.Equal(t, "nginx:latest", shortImage("nginx:latest"))
 	require.Equal(t, "", shortImage(""))
