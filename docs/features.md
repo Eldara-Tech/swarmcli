@@ -427,7 +427,7 @@ and from there to your endpoint, never through Eldara.
 | `HTTP 401: …` | The endpoint refused the key, or needs one. |
 | `HTTP 404: … usually ending in /v1?` | The URL is not the API's base; most end in `/v1`. |
 | `context deadline exceeded` | No answer within two minutes. |
-| `This swarm's AI relay cannot be asked: …` | The relay is set up but is not running, refuses the swarm's own token, or your role or license does not allow it. An admin's `:ai setup` repairs the first two. |
+| `This swarm's AI relay cannot be asked: …` | The relay is set up but is not running or is out of step with the swarm, or your role or license does not allow it. An admin's `:ai setup` repairs the first two. |
 | `this swarm has no AI relay yet` | The swarm was bootstrapped before the relay existed: run `:bootstrap --upgrade` from its direct context. |
 | `… needs the admin role` | `:ai setup` was run by a user who is not an admin. |
 | `… does not have the ai permission` | A custom role without the `ai` permission; an admin can grant it. |
