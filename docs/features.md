@@ -344,7 +344,9 @@ Press `a` on a service in the Services view to ask a language model why it is
 unhealthy. Expand the service with `p` or `Enter` and highlight a task first to
 lead with that replica. In the Stacks view, `a` on a stack diagnoses its
 failing service, else its first converging one, or the service of the task you
-highlighted. Unlike the four features above, it needs no managed context.
+highlighted. Set up on your own machine it needs no managed context, unlike the
+four features above; [set up once for a whole swarm](#set-up-once-per-swarm),
+it goes through it.
 
 swarmcli finds the problem itself, with the same health verdict its views use;
 the model is only asked to explain it. Nothing is sent until you press `Enter`:
@@ -370,23 +372,54 @@ ai_endpoint: http://localhost:11434/v1
 ai_model: qwen4:35b-a3b
 ```
 
-An endpoint that needs a key reads it from `ai.key` beside `config.yaml`, mode
-`0600`, or from `SWARMCLI_AI_API_KEY`; see [Configuration](configuration.md#configyaml).
+A URL with no path gets `/v1`, where Ollama, vLLM and OpenAI serve the API, so
+`http://localhost:11434` works as well. An endpoint that needs a key reads it
+from `ai.key` beside `config.yaml`, mode `0600`, or from `SWARMCLI_AI_API_KEY`;
+see [Configuration](configuration.md#configyaml).
 
 The model gets no tools: it cannot run anything on your swarm, and a command in
 its answer is text for you to read. The log lines are marked as untrusted data,
 but a model can still be misled by them, and it can simply be wrong. Treat the
 answer as a lead, not a verdict.
 
+### Set up once per swarm
+
+Rather than every user configuring an endpoint, an admin can set one up for
+everyone on a swarm with `:ai setup`, on the swarm's managed context:
+
+1. Choose what serves the model: Ollama, vLLM, or another OpenAI-compatible API.
+2. Enter its URL, and its API key if it needs one.
+3. Pick the model from the list the endpoint returns.
+4. swarmcli asks the model one line. If it answers, `Enter` saves the setup.
+
+The settings, key included, go into a Docker secret that only the `ai-relay`
+service mounts; nobody can read it back, an admin included. The first
+`:ai setup` adds that service to the [infra stack](bootstrap.md), and it makes
+every call, so the endpoint must be reachable from the swarm rather than from
+your machine: `localhost` is the relay itself. Running `:ai setup` again replaces
+the settings, and the relay restarts with them.
+
+Users of the swarm then press `a` with no setup of their own, and the preview
+names the endpoint as `swarm relay -> <url>`. An endpoint set on your own machine
+(`ai_endpoint` or `SWARMCLI_AI_ENDPOINT`) still wins, for you alone. `:ai` tells
+you which one your diagnoses go to.
+
+Every built-in role can diagnose through the relay; only `admin` can set it up
+or test it. What is sent is unchanged. It goes from your machine to your swarm,
+and from there to your endpoint, never through Eldara.
+
 ### Failure modes
 
 | What you see | Cause |
 |---|---|
 | `Diagnose (BE)`, greyed out | No valid license; open `:license`. |
-| The view lists `ai_endpoint` and `ai_model` | Neither is configured. |
+| The view lists `ai_endpoint` and `ai_model` | Neither is configured, on your machine or for the swarm. |
 | `… is readable by other users; chmod 600 it` | `ai.key` has a mode other users can read. |
 | `HTTP 401: …` | The endpoint refused the key, or needs one. |
+| `HTTP 404: … usually ending in /v1?` | The URL is not the API's base; most end in `/v1`. |
 | `context deadline exceeded` | No answer within two minutes. |
+| `… needs the admin role` | `:ai setup` was run by a user who is not an admin. |
+| `the swarm's relay did not answer` | The infra stack's `ai-relay` service is not running. |
 
 ## Where the gates live
 
