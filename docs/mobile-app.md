@@ -94,7 +94,8 @@ Give every phone its own proxy user rather than reusing someone's laptop user:
   `swcproxy user rm`) cuts that phone off at once. There is no certificate
   revocation list, so the user is how a device is revoked; a shared user means a
   lost phone takes the laptop's access with it.
-- **The audit log names the user**, so it shows which device made a change.
+- **The proxy's logs name the user**, so they show which device was refused or,
+  at `PROXY_LOG_LEVEL=debug`, which device made a change.
 - **A phone is free under the license's user cap.** Each person's first enabled
   phone user — `<person>-phone`, or `<person>-phoneN` — is not counted, and a
   disabled one never is. A second enabled phone counts as a user, and so does a
