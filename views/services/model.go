@@ -152,6 +152,7 @@ func (m *Model) ShortHelpItems() []helpbar.HelpEntry {
 		{Key: "w", Desc: view.BEHelpDesc("port-forwards", "Active Forwards"), Disabled: !view.HasAction("port-forwards")},
 		{Key: "shift+w", Desc: view.BEHelpDesc("port-forward", "Port Forward"), Disabled: !view.HasAction("port-forward")},
 		{Key: "t", Desc: view.BEHelpDesc("container-stats", "Stats"), Disabled: !view.HasAction("container-stats")},
+		{Key: "a", Desc: view.BEHelpDesc("ai-diagnose", "Diagnose"), Disabled: !view.HasAction("ai-diagnose")},
 		{Key: "/", Desc: "Filter"},
 		{Key: "esc", Desc: "Back"},
 	}

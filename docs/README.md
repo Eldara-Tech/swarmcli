@@ -17,10 +17,11 @@ features a license unlocks. On top of the Community Edition it adds:
   per-node agent stack onto your existing Swarm.
 - **Per-user RBAC** — identity by client certificate, role-based gating of
   destructive and exec endpoints.
-- **Thirteen licensed entitlements.** Eight are this TUI's — interactive shell
+- **Fourteen licensed entitlements.** Nine are this TUI's — interactive shell
   into a running service (`x` on a service), reveal-secret (`x` on a secret),
   port-forward, volume management across all swarm nodes, RBAC user and role
-  management, service health, pull progress and container statistics. The
+  management, service health, pull progress, container statistics and AI
+  Diagnose (`a` on a service, with your own LLM). The
   other five are consumed by swarmcli-cd, since one license covers both
   products. [Features — Where the gates
   live](features.md#where-the-gates-live) is the list.

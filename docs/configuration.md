@@ -22,12 +22,15 @@ apply to every build.
 | `SWARMCLI_CHARTS_NO_AUTO_UPDATE` | both | Stops a `charts` command refreshing a repository index before resolving a chart from it. `--no-repo-update` does the same for one invocation. | unset (refreshes) | `charts` commands |
 | `EDITOR` | both | Editor invoked by the in-TUI edit actions (stack, config, secret). | `nano` | edit action |
 | `XDG_STATE_HOME` | both | Base directory for logs and chart state — see [On-disk paths](#on-disk-paths). | `~/.local/state` | startup, `charts` commands |
-| `XDG_CONFIG_HOME` | both | Base directory for [config.yaml](#configyaml). Nothing else under `~/.config/swarmcli/` moves with it. | `~/.config` | startup, `:mouse` |
+| `XDG_CONFIG_HOME` | both | Base directory for [config.yaml](#configyaml) and `ai.key`. Nothing else under `~/.config/swarmcli/` moves with it. | `~/.config` | startup, `:mouse` |
 | `SWARMCLI_LICENSE` | BE | A license key to install *from*. It is never loaded on its own — the active key is the one stored on the swarm — so setting this and restarting licenses nothing. When it is set, the `:license` view offers `<e>` to install it into the connected swarm. | unset | `:license` view |
 | `SWARMCLI_DISABLE_LICENSE_RENEWAL` | BE | Stops **both** licensing requests, on every license type: swarmcli builds no license client at all, so neither the daily token refresh nor a [managed license](license.md#managed-licenses-activation-is-a-second-step)'s lease renewal has anything to make it. Leases are then installed from a file, and `swarmcli license activate` refuses rather than hanging. The token refresh is the one a static or unbound license makes — it is what carries a renewal, a tier change or a rolled [free-tier](license.md#the-free-tier) term — so this switches something off for those too. | unset | startup |
 | `SWARMCLI_LICENSE_API_URL` | BE | Base URL of the license service renewals are asked of. Pointing it elsewhere cannot grant anything — every artifact is verified against a key compiled into swarmcli. | `https://swarmcli.io/api/v1` | startup |
 | `SWARMCLI_PROXY_URL` | BE | WebSocket URL of the rbac-proxy. Auto-derived from the active Docker context if unset. | unset | shell connect |
 | `SWARMCLI_REVEAL_IMAGE` | BE | Image used for the temporary service that reveals a secret. | `alpine:latest` | reveal action |
+| `SWARMCLI_AI_ENDPOINT` | BE | Base URL of the OpenAI-compatible API [AI Diagnose](features.md#ai-diagnose) asks. Set, it beats `ai_endpoint` in [config.yaml](#configyaml). | unset | Diagnose |
+| `SWARMCLI_AI_MODEL` | BE | The model AI Diagnose asks. Set, it beats `ai_model`. | unset | Diagnose |
+| `SWARMCLI_AI_API_KEY` | BE | The API key AI Diagnose sends. Set, it beats `ai.key`. | unset | Diagnose |
 | `SWARMCLI_SHELL_CMD` | BE | Shell command to exec when opening a shell into a task. If unset, the agent auto-detects (`bash` → `sh` → `ash`). | unset | shell connect |
 | `SWARMCLI_FORWARD_IDLE_TIMEOUT` | BE | Idle timeout for an active port-forward (no traffic in either direction). Accepts any Go duration; capped at `24h`. | `30m` | per-forward, evaluated continuously |
 
@@ -70,12 +73,21 @@ file is optional, and so is every key in it:
 ```yaml
 mouse: false     # mouse support in the lists: true or false
 telemetry: off   # usage reporting: on, off or none
+ai_endpoint: http://localhost:11434/v1   # AI Diagnose (BE): an OpenAI-compatible API
+ai_model: qwen4:35b-a3b                  # AI Diagnose: the model to ask
 ```
 
 | Key | Values | Default | Overridden by |
 |---|---|---|---|
 | `mouse` | `true`, `false` | `true` | `SWARMCLI_MOUSE` |
 | `telemetry` | `on`, `off`, `none` — the values `SWARMCLI_TELEMETRY` takes | `on` | `SWARMCLI_TELEMETRY` |
+| `ai_endpoint` | Base URL of an OpenAI-compatible API, for [AI Diagnose](features.md#ai-diagnose) (BE) | unset | `SWARMCLI_AI_ENDPOINT` |
+| `ai_model` | The model AI Diagnose asks | unset | `SWARMCLI_AI_MODEL` |
+
+The API key never goes in `config.yaml`, which is written `0644`. Put it in
+`ai.key` in the same directory, mode `0600`; swarmcli refuses a key file other
+users can read, and reads it each time it sends. `SWARMCLI_AI_API_KEY`, when
+set, beats the file.
 
 An environment variable that is set beats the key it names, and the key beats
 the default. swarmcli reads the file once, at startup.
@@ -153,6 +165,7 @@ prompt and still runs `docker context use`, so your shell follows along.
 | `~/.local/state/swarmcli/charts/cache/index-<repo>.yaml` | both | `0644` | Cached repository index per configured repository. |
 | `~/.local/state/swarmcli/charts/cache/charts/<sha256>.tgz` | both | `0644` | Chart archives already downloaded, kept under the sha256 their repository index publishes. Re-verified on every read, and swept 30 days after the last one. |
 | `~/.config/swarmcli/config.yaml` | both | `0644` | Preferences — see [config.yaml](#configyaml). Written only when `:mouse` saves a choice, keeping the mode of an existing file. |
+| `~/.config/swarmcli/ai.key` | BE | `0600` | The API key [AI Diagnose](features.md#ai-diagnose) sends, if its endpoint needs one. Refused at any mode other users can read. Nothing in swarmcli writes it. |
 | `~/.config/swarmcli/update-notice.json` | both | `0644` | The release version at which the startup update notice was dismissed, and whether the one-time phone-app notice has been shown. |
 | `~/.config/swarmcli/license.key` | BE | `0600` | A license key to install *from*, if you put one there. Nothing in swarmcli writes this file and nothing loads it automatically; when it exists, the `:license` view offers `<m>` to install it into the connected swarm. The active key lives in the swarm, as the Docker config `swarmcli-license`. |
 | `~/.config/swarmcli/certs/<stack>/ca.pem` | BE | `0600` | CA cert from `:bootstrap`. |
@@ -162,7 +175,7 @@ prompt and still runs `docker context use`, so your shell follows along.
 
 Everything under `~/.local/state/swarmcli/` moves with `XDG_STATE_HOME` when
 that is set, and falls back to the system temp directory when there is no home
-directory. `config.yaml` moves with `XDG_CONFIG_HOME`; nothing else under
+directory. `config.yaml` and `ai.key` move with `XDG_CONFIG_HOME`; nothing else under
 `~/.config/swarmcli/` does. Directory mode is `0755` there, and `0700` for
 `~/.config/swarmcli/certs/<stack>/`. `<stack>` is the bootstrap stack name;
 default `swarmcli-infra`.

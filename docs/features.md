@@ -5,10 +5,10 @@ Copyright © 2026 Eldara Tech
 
 # Pro features
 
-Four of the license-gated capabilities are covered in detail here — shell,
-reveal-secret, port-forward and container statistics. They are four of the
-thirteen entitlements a license grants; [Where the gates
-live](#where-the-gates-live) is the full list. All four require:
+Five of the license-gated capabilities are covered in detail here — shell,
+reveal-secret, port-forward, container statistics and AI Diagnose. They are five
+of the fourteen entitlements a license grants; [Where the gates
+live](#where-the-gates-live) is the full list. The first four require:
 
 - A valid (or in-grace) Business Edition license — see [License](license.md).
 - A managed Docker context (i.e. a Swarm that has been put through
@@ -338,10 +338,59 @@ metrics stack (cAdvisor, Prometheus) alongside.
 | `No samples yet` | The node has just started collecting. It fills in within a few seconds. |
 | `service … has no running tasks` | Nothing is running to measure. |
 
+## AI Diagnose
+
+Press `a` on a service in the Services view to ask a language model why it is
+unhealthy. Expand the service with `p` or `Enter` and highlight a task first to
+lead with that replica. Unlike the four features above, it needs no managed
+context.
+
+swarmcli finds the problem itself, with the same health verdict its views use;
+the model is only asked to explain it. Nothing is sent until you press `Enter`:
+the view first shows the endpoint, the model, the size of the request and which
+values were withheld, and `p` shows the full text that would be sent.
+
+**What is sent**, about that one service: its health verdict, its newest ten
+tasks with their errors and exit codes, the nodes they ran on, its spec and its
+last hundred log lines, 60 KB at most. Every environment variable value is
+replaced by `<redacted>`, and so is the value of every label or log-driver
+option whose key contains `pass`, `secret`, `token`, `key`, `auth`, `users` or
+`credential`. Secrets and configs appear by name; their contents are never
+read. Command arguments and log lines go as they are, so a password on a
+command line or printed to a log goes with them.
+
+**Where it goes**: only to the endpoint you configure, never through Eldara.
+Any OpenAI-compatible API works — a local Ollama, the `ollama` chart, OpenAI,
+OpenRouter, or Gemini's OpenAI-compatible endpoint:
+
+```yaml
+# ~/.config/swarmcli/config.yaml
+ai_endpoint: http://localhost:11434/v1
+ai_model: qwen4:35b-a3b
+```
+
+An endpoint that needs a key reads it from `ai.key` beside `config.yaml`, mode
+`0600`, or from `SWARMCLI_AI_API_KEY`; see [Configuration](configuration.md#configyaml).
+
+The model gets no tools: it cannot run anything on your swarm, and a command in
+its answer is text for you to read. The log lines are marked as untrusted data,
+but a model can still be misled by them, and it can simply be wrong. Treat the
+answer as a lead, not a verdict.
+
+### Failure modes
+
+| What you see | Cause |
+|---|---|
+| `Diagnose (BE)`, greyed out | No valid license; open `:license`. |
+| The view lists `ai_endpoint` and `ai_model` | Neither is configured. |
+| `… is readable by other users; chmod 600 it` | `ai.key` has a mode other users can read. |
+| `HTTP 401: …` | The endpoint refused the key, or needs one. |
+| `context deadline exceeded` | No answer within two minutes. |
+
 ## Where the gates live
 
-A license grants **thirteen** entitlements, and each gated action is enabled
-only when the active license carries the one it names. Eight are this TUI's:
+A license grants **fourteen** entitlements, and each gated action is enabled
+only when the active license carries the one it names. Nine are this TUI's:
 
 - `shell` — shell into a service task
 - `reveal-secret` — reveal a secret's value
@@ -353,8 +402,9 @@ only when the active license carries the one it names. Eight are this TUI's:
 - `service-health`
 - `pull-progress`
 - `container-stats` — the graph above
+- `ai-diagnose` — [AI Diagnose](#ai-diagnose)
 
-Five of those eight back **nine** registered gated actions, which is why the
+Six of those nine back **ten** registered gated actions, which is why the
 count of entitlements and the count of things that can be greyed out differ:
 `port-forward` gates two (the forward and the list of active ones) and
 `volumes-all-nodes` gates four (browse, create, delete, prune). The other three
@@ -367,5 +417,5 @@ products: `cd-multi-swarm`, `cd-sso`, `cd-projects`, `cd-audit` and
 `cd-notifications`.
 
 Tier-to-feature mapping is centralised, and today the `be`, `free` and `trial`
-tiers grant the identical thirteen — the tier decides what surrounds the key,
+tiers grant the identical fourteen — the tier decides what surrounds the key,
 not which features you get. See [License — Model](license.md#model).

@@ -756,6 +756,8 @@ func TestShortHelpItems_IncludesShellAndPortForward(t *testing.T) {
 	require.Contains(t, keys["w"], "(BE)")
 	require.Contains(t, keys, "t")
 	require.Contains(t, keys["t"], "(BE)")
+	require.Contains(t, keys, "a")
+	require.Contains(t, keys["a"], "(BE)")
 }
 
 func TestKey_X_NoAction_ShowsBEDialog(t *testing.T) {
@@ -845,6 +847,7 @@ func TestGetServicesHelpContent_IncludesBEActions(t *testing.T) {
 	require.True(t, found["<w>"])
 	require.True(t, found["<shift+w>"])
 	require.True(t, found["<t>"])
+	require.True(t, found["<a>"])
 }
 
 func TestKey_T_ServiceRow_PassesServiceAndNoTask(t *testing.T) {
@@ -923,5 +926,45 @@ func TestKey_T_NoSelection_NoOp(t *testing.T) {
 
 	m := testModel() // empty list
 	require.Nil(t, m.Update(key("t")))
+	require.False(t, m.confirmDialog.Visible)
+}
+
+func TestKey_A_PassesServiceAndSelectedTask(t *testing.T) {
+	got := ""
+	view.RegisterAction("ai-diagnose", func(ref string) tea.Cmd {
+		return func() tea.Msg { got = ref; return nil }
+	})
+	defer view.UnregisterActionForTest("ai-diagnose")
+
+	m := testModel()
+	loadServices(m, fakeEntries("web"))
+	runCmd(m.Update(key("a")))
+	require.Equal(t, []string{"web", ""}, view.DecodeRef(got))
+
+	m.expandedServices["id-web"] = true
+	m.serviceTasks["id-web"] = []docker.TaskEntry{{ID: "task-a"}, {ID: "task-b"}}
+	m.selectedTaskIndex = 1
+	runCmd(m.Update(key("a")))
+	require.Equal(t, []string{"web", "task-b"}, view.DecodeRef(got))
+}
+
+func TestKey_A_NoAction_ShowsBEDialog(t *testing.T) {
+	m := testModel()
+	loadServices(m, fakeEntries("web"))
+	m.Update(key("a"))
+	require.True(t, m.confirmDialog.Visible)
+	require.True(t, m.confirmDialog.ErrorMode)
+	require.Contains(t, m.confirmDialog.Message, "Diagnose")
+	require.Contains(t, m.confirmDialog.Message, "swarmcli.io/be")
+}
+
+func TestKey_A_NoSelection_NoOp(t *testing.T) {
+	view.RegisterAction("ai-diagnose", func(string) tea.Cmd {
+		return func() tea.Msg { return nil }
+	})
+	defer view.UnregisterActionForTest("ai-diagnose")
+
+	m := testModel() // empty list
+	require.Nil(t, m.Update(key("a")))
 	require.False(t, m.confirmDialog.Visible)
 }

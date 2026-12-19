@@ -478,6 +478,16 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			entry := m.List.Filtered[m.List.Cursor]
 			return m.dispatchAction("container-stats", "Stats",
 				view.EncodeRef(entry.ServiceName, m.selectedTaskID()))
+		// a asks a language model why the selection is unhealthy. The ref is
+		// the one t sends. Nothing is sent from here: the extension that
+		// registers the action shows what it would send, and to where, first.
+		case "a":
+			if m.List.Cursor >= len(m.List.Filtered) {
+				return nil
+			}
+			entry := m.List.Filtered[m.List.Cursor]
+			return m.dispatchAction("ai-diagnose", "Diagnose",
+				view.EncodeRef(entry.ServiceName, m.selectedTaskID()))
 		case "esc":
 			// ESC should also go back to stacks view
 			m.Visible = false
@@ -963,6 +973,7 @@ func GetServicesHelpContent() []helpview.HelpCategory {
 				{Keys: "<w>", Description: view.BEHelpDesc("port-forwards", "Show active port-forwards")},
 				{Keys: "<shift+w>", Description: view.BEHelpDesc("port-forward", "Forward service ports to localhost")},
 				{Keys: "<t>", Description: view.BEHelpDesc("container-stats", "CPU, memory, network and I/O over time")},
+				{Keys: "<a>", Description: view.BEHelpDesc("ai-diagnose", "Ask your LLM why the service is unhealthy")},
 				{Keys: "</>", Description: "Filter"},
 			},
 		},
