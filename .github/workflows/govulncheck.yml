@@ -42,16 +42,12 @@ jobs:
         # GO-2026-5746/5668/5617 are likewise daemon-side docker cp/archive
         # false-positives (the container-archive exec and two docker cp races);
         # this client never invokes those paths and they share the N/A fix state.
-        # GO-2026-7067 is encrypted-overlay frame injection, fixed in the daemon's
-        # libnetwork overlay driver, which this module does not import; its entry
-        # lists no packages, so every docker/docker call matches. Fixed in: N/A.
         run: |
           python3 - <<'PYEOF'
           import subprocess, sys, json
 
           SUPPRESSED = {"GO-2026-4883", "GO-2026-4887",
-                        "GO-2026-5617", "GO-2026-5668", "GO-2026-5746",
-                        "GO-2026-7067"}
+                        "GO-2026-5617", "GO-2026-5668", "GO-2026-5746"}
 
           # -format json exits 0 and streams JSON; vulnerability data is in the stream.
           proc = subprocess.run(
