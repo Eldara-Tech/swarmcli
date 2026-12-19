@@ -33,21 +33,13 @@ jobs:
             go install golang.org/x/vuln/cmd/govulncheck@v1.3.0
 
       - name: Run govulncheck
-        # GO-2026-4887 and GO-2026-4883 are Docker daemon-side vulnerabilities
-        # (AuthZ plugin handler, plugin privilege validation). SwarmCLI is a
-        # client-only tool; these code paths are never executed at runtime.
-        # Fixed in: N/A — docker/docker@v28.5.2 is the latest release with no
-        # upstream fix available. govulncheck has no native ignore flag, so the
-        # JSON output is filtered to suppress only these known false-positives.
-        # GO-2026-5746/5668/5617 are likewise daemon-side docker cp/archive
-        # false-positives (the container-archive exec and two docker cp races);
-        # this client never invokes those paths and they share the N/A fix state.
+        # No suppressions: no finding here is a known false positive. The
+        # wrapper stays so a govulncheck that scans nothing fails loudly.
         run: |
           python3 - <<'PYEOF'
           import subprocess, sys, json
 
-          SUPPRESSED = {"GO-2026-4883", "GO-2026-4887",
-                        "GO-2026-5617", "GO-2026-5668", "GO-2026-5746"}
+          SUPPRESSED = set()  # add an ID only beside a comment saying why it cannot apply
 
           # -format json exits 0 and streams JSON; vulnerability data is in the stream.
           proc = subprocess.run(
