@@ -388,16 +388,25 @@ Rather than every user configuring an endpoint, an admin can set one up for
 everyone on a swarm with `:ai setup`, on the swarm's managed context:
 
 1. Choose what serves the model: Ollama, vLLM, or another OpenAI-compatible API.
-2. Enter its URL, and its API key if it needs one.
+2. Enter its URL, and its API key if it needs one. Credentials go in the key
+   field; a URL carrying them is refused.
 3. Pick the model from the list the endpoint returns.
 4. swarmcli asks the model one line. If it answers, `Enter` saves the setup.
 
-The settings, key included, go into a Docker secret that only the `ai-relay`
-service mounts; nobody can read it back, an admin included. The first
-`:ai setup` adds that service to the [infra stack](bootstrap.md), and it makes
-every call, so the endpoint must be reachable from the swarm rather than from
-your machine: `localhost` is the relay itself. Running `:ai setup` again replaces
-the settings, and the relay restarts with them.
+The call is made by the `ai-relay` service in the [infra stack](bootstrap.md),
+which `:bootstrap` deploys idle, with no endpoint. A swarm bootstrapped before
+it gets one from `:bootstrap --upgrade`, run from the swarm's direct
+(non-managed) context; through the managed context the upgrade cannot add it,
+and says so. `:ai setup` only reconfigures the relay. Since the relay makes
+every call, the endpoint must be reachable from the swarm rather than from your
+machine: `localhost` is the relay itself. Running `:ai setup` again replaces
+the settings; the relay restarts with them, the new task starting before the
+old one stops.
+
+The settings, key included, go into a Docker secret that only the relay mounts.
+No API returns a secret's value, so users of the swarm never handle the key.
+That is not the same as nobody being able to reach it: an admin can exec into
+the relay, and an operator's role can create a service that mounts any secret.
 
 Users of the swarm then press `a` with no setup of their own, and the preview
 names the endpoint as `swarm relay -> <url>`. An endpoint set on your own machine
@@ -418,8 +427,10 @@ and from there to your endpoint, never through Eldara.
 | `HTTP 401: …` | The endpoint refused the key, or needs one. |
 | `HTTP 404: … usually ending in /v1?` | The URL is not the API's base; most end in `/v1`. |
 | `context deadline exceeded` | No answer within two minutes. |
+| `This swarm's AI relay cannot be asked: …` | The relay is set up but is not running, refuses the swarm's own token, or your role or license does not allow it. An admin's `:ai setup` repairs the first two. |
+| `this swarm has no AI relay yet` | The swarm was bootstrapped before the relay existed: run `:bootstrap --upgrade` from its direct context. |
 | `… needs the admin role` | `:ai setup` was run by a user who is not an admin. |
-| `the swarm's relay did not answer` | The infra stack's `ai-relay` service is not running. |
+| `… does not have the ai permission` | A custom role without the `ai` permission; an admin can grant it. |
 
 ## Where the gates live
 
