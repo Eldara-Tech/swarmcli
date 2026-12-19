@@ -223,7 +223,7 @@ rbac-proxy's [SQLite to PostgreSQL guide](https://github.com/Eldara-Tech/swarmcl
 | Flag | Effect |
 |---|---|
 | `--check` | Report which infra services are running. Always allowed, including from a managed context. |
-| `--upgrade` | Images-only re-deploy of the infra services to the compat-pinned tags. Touches nothing else — no TLS, secrets, admin token, context or RBAC DB — so it cannot sever identity. Rolling restart of the services; allowed from a managed context (the proxy enforces the admin role). If the stack predates app-layer mTLS, `--upgrade` refuses and points you at `--migrate`. |
+| `--upgrade` | Re-deploy of the infra services at the compat-pinned tags, as a rolling restart. Run from the direct context, it also adds the `ai-relay` service, with its identity secret, config and network, when the swarm has none; through a managed context it cannot, and says so. It touches no TLS, admin token, context or RBAC DB, so it cannot sever identity. Allowed from a managed context (the proxy enforces the admin role). If the stack predates app-layer mTLS, `--upgrade` refuses and points you at `--migrate`. |
 | `--migrate` | Migrate a pre-mTLS stack (encrypted `agent-net`) to application-layer mTLS. **Non-destructive** — preserves the CA, admin token, managed context and RBAC DB. **Run from the original (non-managed) context** — see [Migration](migration.md). |
 | `--port N` | Use port `N` (1–65535). Skips the interactive prompt; needs `--node-id`. |
 | `--node-id ID` | The manager to pin the proxy to (`docker node ls`). Required with `--port`; with `--db`, skips the node picker in the interactive view. |
@@ -237,7 +237,7 @@ rbac-proxy's [SQLite to PostgreSQL guide](https://github.com/Eldara-Tech/swarmcl
 ### The `Auto-renewal:` warning on `:license`
 
 A swarm bootstrapped before the renewer existed cannot gain one from
-`:bootstrap --upgrade`, which is images-only. Nothing renews the license while
+`:bootstrap --upgrade`, which does not add it. Nothing renews the license while
 swarmcli is closed, and until this line existed that happened in silence — so
 `:license` reports it:
 
