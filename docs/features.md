@@ -366,7 +366,7 @@ OpenRouter, or Gemini's OpenAI-compatible endpoint:
 ```yaml
 # ~/.config/swarmcli/config.yaml
 ai_endpoint: http://localhost:11434/v1
-ai_model: qwen3-coder:30b
+ai_model: qwen4:35b-a3b
 ```
 
 An endpoint that needs a key reads it from `ai.key` beside `config.yaml`, mode

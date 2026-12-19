@@ -203,7 +203,7 @@ func TestSet_FirstWriteCreatesTheTemplate(t *testing.T) {
 	require.Contains(t, got, "\nmouse: false\n")
 	require.Contains(t, got, "\n# telemetry: on\n")
 	require.Contains(t, got, "\n# ai_endpoint: http://localhost:11434/v1\n")
-	require.Contains(t, got, "\n# ai_model: qwen3-coder:30b\n")
+	require.Contains(t, got, "\n# ai_model: qwen4:35b-a3b\n")
 	for _, k := range keys {
 		for _, line := range k.doc {
 			require.Contains(t, got, "# "+line+"\n")

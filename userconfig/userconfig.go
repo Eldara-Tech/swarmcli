@@ -85,7 +85,7 @@ var keys = []struct {
 		"local Ollama for example. The API key goes in ai.key beside this file, mode",
 		"0600, never here. SWARMCLI_AI_ENDPOINT overrides it.",
 	}},
-	{KeyAIModel, "qwen3-coder:30b", []string{
+	{KeyAIModel, "qwen4:35b-a3b", []string{
 		"AI Diagnose: the model to ask. SWARMCLI_AI_MODEL overrides it.",
 	}},
 }

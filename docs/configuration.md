@@ -74,7 +74,7 @@ file is optional, and so is every key in it:
 mouse: false     # mouse support in the lists: true or false
 telemetry: off   # usage reporting: on, off or none
 ai_endpoint: http://localhost:11434/v1   # AI Diagnose (BE): an OpenAI-compatible API
-ai_model: qwen3-coder:30b                # AI Diagnose: the model to ask
+ai_model: qwen4:35b-a3b                  # AI Diagnose: the model to ask
 ```
 
 | Key | Values | Default | Overridden by |
