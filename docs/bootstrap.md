@@ -105,7 +105,7 @@ the relay its only service.
 | `_server-key` | Proxy server private key (PEM) |
 | `_admin-token` | Bearer token for the proxy's management API |
 | `_database-url` | PostgreSQL connection URL — only when the proxy runs on [PostgreSQL](#database) |
-| `_ai.<hash>` | The `ai-relay`'s identity and, once `:ai setup` has run, its endpoint and API key. Versioned by content; each save writes a new one and removes the old. Carries no stack label, so a `--force` redeploy keeps it |
+| `_ai.<hash>` | The `ai-relay`'s identity and, once `:ai setup` has run, its endpoint and API key. Versioned by content; each save writes a new one, and removes the old once the relay's previous task has stopped. Carries no stack label, so a `--force` redeploy keeps it |
 
 The admin token is delivered as a secret (not an environment variable) so it
 cannot be read with `docker service inspect`.
