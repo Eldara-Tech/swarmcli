@@ -53,7 +53,7 @@ flowchart TB
 
 The bootstrap command creates the following artifacts:
 
-**Stack** `swarmcli-infra`, four services:
+**Stack** `swarmcli-infra`, five services:
 
 - `rbac-proxy` — mTLS-fronted Docker API proxy. Listens on the chosen port
   (default `2376`). One replica, pinned to a manager node. Keeps users and
@@ -71,6 +71,14 @@ The bootstrap command creates the following artifacts:
   [managed](license.md#managed-licenses-activation-is-a-second-step) license,
   renews the activation lease. Omitted by `--no-renewer`, and omitted by a
   development build, which publishes no image to deploy.
+- `ai-relay` — one replica on a manager, running this same swarmcli image as
+  `ai relay`. Deployed idle, with no endpoint: an admin points it at one with
+  [`:ai setup`](features.md#set-up-once-per-swarm), and it then makes every
+  AI Diagnose call with the key it keeps in a secret only it mounts. A
+  `--force` redeploy keeps that setup. A swarm bootstrapped before the relay
+  existed gets it from `:bootstrap --upgrade` run on the direct context, and
+  `--upgrade` moves it to the upgrading build. Omitted by a development build,
+  like the renewer.
 
 Six hours is a wake-up rather than a request rate: the client's own gates decide
 whether anything is actually asked, and most passes ask nothing. A failed pass
@@ -83,7 +91,9 @@ TUI. When the renewer is deployed it gets a second overlay of its own,
 `swarmcli-renewal-net`, which is deliberately **not** internal: it is the only
 network the stack creates with a route off the cluster, and the renewer is the only
 service on it. The rbac-proxy can reach off the cluster too, because it
-publishes its port; that is the route to a PostgreSQL outside the swarm.
+publishes its port; that is the route to a PostgreSQL outside the swarm. The
+`ai-relay` gets a third, `swarmcli-ai-net`, on the same terms: not internal, and
+the relay its only service.
 
 **Docker secrets** (prefixed with the stack name, default `swarmcli-infra_`):
 
@@ -95,6 +105,7 @@ publishes its port; that is the route to a PostgreSQL outside the swarm.
 | `_server-key` | Proxy server private key (PEM) |
 | `_admin-token` | Bearer token for the proxy's management API |
 | `_database-url` | PostgreSQL connection URL — only when the proxy runs on [PostgreSQL](#database) |
+| `_ai.<hash>` | The `ai-relay`'s identity and, once `:ai setup` has run, its endpoint and API key. Versioned by content; each save writes a new one, and removes the old once the relay's previous task has stopped. If that task outlives the save's wait, the old one is kept, and the next save removes it. Carries no stack label, so a `--force` redeploy keeps it |
 
 The admin token is delivered as a secret (not an environment variable) so it
 cannot be read with `docker service inspect`.
