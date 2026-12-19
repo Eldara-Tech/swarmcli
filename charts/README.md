@@ -539,7 +539,7 @@ swarmcli charts lint ./mychart --for-version 1.12.0  # against another version
 values that fail `values.schema.json`, a `swarmcliVersion` this build does not
 satisfy — rather than stopping at the first. It renders from the chart defaults,
 layering any `-f`/`--set` on top: a chart with a required, undefaulted input (a
-`{{ required }}` / `{{ fail }}` guard) cannot render from bare defaults, so lint
+`{{ fail }}` guard) cannot render from bare defaults, so lint
 it with the values a real install would supply. A chart that declares no
 `swarmcliVersion` gets a warning, not an error: the field is optional, but a
 chart naming no floor leaves an operator on an old build nothing to act on.
@@ -576,6 +576,11 @@ Templates are rendered with Go `text/template` + [Sprig], exposing:
 - `.Values` — merged values (defaults < `-f` files < `--set`)
 - `.Release` — `.Name`, `.Namespace`, `.Revision`
 - `.Chart` — `.Name`, `.Version`, `.AppVersion`
+
+The functions are Sprig's, minus `env`, `expandenv` and `getHostByName`, plus
+`toYaml`. Helm's `include`, `required` and `tpl` are not available: guard a
+required value with `{{ fail }}`, and call helpers with `{{ template }}`, whose
+output cannot be piped, so indent inside the helper.
 
 Each `templates/*.yaml` is rendered then **deep-merged** into a single Compose
 document (Compose is one document, unlike Helm's concatenated manifests). Files
