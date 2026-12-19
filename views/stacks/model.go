@@ -10,6 +10,7 @@ import (
 	"github.com/Eldara-Tech/swarmcli/v2/views/confirmdialog"
 	"github.com/Eldara-Tech/swarmcli/v2/views/helpbar"
 	"github.com/Eldara-Tech/swarmcli/v2/views/taskutil"
+	"github.com/Eldara-Tech/swarmcli/v2/views/view"
 	"strings"
 	"time"
 
@@ -92,6 +93,9 @@ type Model struct {
 	stackErrorText map[string]string
 	// stackConverging marks a stack with a converging service and no error
 	stackConverging map[string]bool
+	// stackDiagnose is the service a on a stack diagnoses: the one its error
+	// text comes from, else its first converging service
+	stackDiagnose map[string]string
 	// selectedTaskIndex when navigating tasks within an expanded stack
 	selectedTaskIndex int
 	// errorScrollOffset for horizontal scrolling of error messages
@@ -151,6 +155,7 @@ func New(width, height int) *Model {
 		stackHasError:     make(map[string]bool),
 		stackErrorText:    make(map[string]string),
 		stackConverging:   make(map[string]bool),
+		stackDiagnose:     make(map[string]string),
 		selectedTaskIndex: -1,
 		createDialogStep:  "source",
 		createStackSource: "file",
@@ -280,6 +285,7 @@ func (m *Model) ShortHelpItems() []helpbar.HelpEntry {
 		{Key: "enter", Desc: "Services"},
 		{Key: "i", Desc: "Inspect"},
 		{Key: "p", Desc: "Tasks"},
+		{Key: "a", Desc: view.BEHelpDesc("ai-diagnose", "Diagnose"), Disabled: !view.HasAction("ai-diagnose")},
 		{Key: "ctrl+d", Desc: "Delete"},
 		{Key: "↑/↓", Desc: "Navigate"},
 		{Key: "/", Desc: "Filter"},

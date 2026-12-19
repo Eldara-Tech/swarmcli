@@ -342,8 +342,9 @@ metrics stack (cAdvisor, Prometheus) alongside.
 
 Press `a` on a service in the Services view to ask a language model why it is
 unhealthy. Expand the service with `p` or `Enter` and highlight a task first to
-lead with that replica. Unlike the four features above, it needs no managed
-context.
+lead with that replica. In the Stacks view, `a` on a stack diagnoses its
+failing service, else its first converging one, or the service of the task you
+highlighted. Unlike the four features above, it needs no managed context.
 
 swarmcli finds the problem itself, with the same health verdict its views use;
 the model is only asked to explain it. Nothing is sent until you press `Enter`:

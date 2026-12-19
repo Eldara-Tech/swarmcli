@@ -482,6 +482,15 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			}
 		}
 
+		// 'a' asks a language model why the stack is unhealthy, through the
+		// action an extension registers. Nothing is sent from here: the
+		// extension shows what it would send, and to where, first.
+		if msg.String() == "a" {
+			if m.List.Cursor < len(m.List.Filtered) {
+				return m.diagnoseCmd(m.List.Filtered[m.List.Cursor].Name)
+			}
+		}
+
 		// 'i' inspects the stack (shows detailed JSON)
 		if msg.String() == "i" {
 			if m.List.Cursor < len(m.List.Filtered) {
@@ -1113,6 +1122,36 @@ func (m *Model) chartReleaseOfStackCmd(name string, mk func(release string) tea.
 	}
 }
 
+// diagnoseCmd dispatches the ai-diagnose action for a stack: for the
+// highlighted task's service, leading with that task, else for the service the
+// stack's error comes from, else for its first converging service. A stack with
+// neither says so, since there is nothing to explain.
+func (m *Model) diagnoseCmd(stack string) tea.Cmd {
+	action, ok := view.GetAction("ai-diagnose")
+	if !ok {
+		if cmd := view.FeatureLockedCmd("Diagnose"); cmd != nil {
+			return cmd
+		}
+		m.confirmDialog.Visible = true
+		m.confirmDialog.ErrorMode = true
+		m.confirmDialog.Message = view.BEUnavailableErr("Diagnose").Error()
+		return nil
+	}
+	service, taskID := m.stackDiagnose[stack], ""
+	if tasks := m.stackTasks[stack]; m.expandedStacks[stack] && m.selectedTaskIndex >= 0 && m.selectedTaskIndex < len(tasks) {
+		service, taskID = tasks[m.selectedTaskIndex].ServiceName, tasks[m.selectedTaskIndex].ID
+	}
+	if service == "" {
+		name := fmt.Sprintf("stack %q", stack)
+		if stack == "" {
+			name = noStackLabel
+		}
+		m.showToast("Nothing in " + name + " is failing or converging — enter lists its services, a diagnoses one")
+		return nil
+	}
+	return action(view.EncodeRef(service, taskID))
+}
+
 // chartJumpCmd opens the charts view on the release that owns this stack, or
 // reports that nothing owns it.
 func (m *Model) chartJumpCmd(name string) tea.Cmd {
@@ -1328,6 +1367,9 @@ func (m *Model) setStacks(stacks []docker.StackEntry) {
 	for k := range m.stackConverging {
 		delete(m.stackConverging, k)
 	}
+	for k := range m.stackDiagnose {
+		delete(m.stackDiagnose, k)
+	}
 
 	snap := m.deps.Snapshot.GetSnapshot()
 	if snap != nil {
@@ -1355,12 +1397,16 @@ func (m *Model) setStacks(stacks []docker.StackEntry) {
 			}
 			m.stackHasError[stackName] = true
 			m.stackErrorText[stackName] = errMsg
+			m.stackDiagnose[stackName] = svc.Spec.Name
 		}
 
 		// A stack is converging when one of its services is and none fails.
 		for _, r := range taskutil.AssessSwarm(snap).Converging {
 			if stackName, ok := svcToStack[r.ID]; ok && !m.stackHasError[stackName] {
 				m.stackConverging[stackName] = true
+				if m.stackDiagnose[stackName] == "" {
+					m.stackDiagnose[stackName] = r.Name
+				}
 			}
 		}
 	}
@@ -1636,6 +1682,7 @@ func GetStacksHelpContent() []helpview.HelpCategory {
 				{Keys: "<p>", Description: "Show tasks for Stack"},
 				{Keys: "<n>", Description: "Create new stack"},
 				{Keys: "<g>", Description: "Go to the chart release this stack belongs to"},
+				{Keys: "<a>", Description: view.BEHelpDesc("ai-diagnose", "Ask your LLM why the stack's failing service is unhealthy")},
 				{Keys: "<ctrl+d>", Description: "Delete stack"},
 				{Keys: "</>", Description: "Filter"},
 			},
