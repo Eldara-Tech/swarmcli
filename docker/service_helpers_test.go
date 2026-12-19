@@ -306,6 +306,32 @@ func TestGetServiceUnpinnedVolumes(t *testing.T) {
 	}
 }
 
+// ServiceUnpinnedVolumes is the same check, plus the count that makes it one.
+func TestServiceUnpinnedVolumes(t *testing.T) {
+	stackLabel := map[string]string{"com.docker.stack.namespace": "st"}
+	svc := swarm.Service{Spec: swarm.ServiceSpec{
+		Annotations: swarm.Annotations{Name: "st_db", Labels: stackLabel},
+		Mode:        swarm.ServiceMode{Replicated: &swarm.ReplicatedService{}},
+		TaskTemplate: swarm.TaskSpec{ContainerSpec: &swarm.ContainerSpec{
+			Mounts: []mount.Mount{{Type: mount.TypeVolume, Source: "st_data", Target: "/data",
+				VolumeOptions: &mount.VolumeOptions{Labels: stackLabel}}},
+		}},
+	}}
+	nodes := []swarm.Node{
+		{ID: "n1", Description: swarm.NodeDescription{Hostname: "n1"}},
+		{ID: "n2", Description: swarm.NodeDescription{Hostname: "n2"}},
+	}
+
+	vols, n := ServiceUnpinnedVolumes(svc, nodes)
+	require.Equal(t, []UnpinnedVolume{{Name: "data"}}, vols)
+	require.Equal(t, 2, n)
+
+	svc.Spec.TaskTemplate.Placement = &swarm.Placement{Constraints: []string{"node.hostname == n1"}}
+	vols, n = ServiceUnpinnedVolumes(svc, nodes)
+	require.Empty(t, vols)
+	require.Equal(t, 1, n)
+}
+
 // Every loader carries the unpinned volumes, measured against the swarm's nodes,
 // so the services view shows them whichever scope it was opened in.
 func TestServiceLoaders_CarryUnpinnedVolumes(t *testing.T) {

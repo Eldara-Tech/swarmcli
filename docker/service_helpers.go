@@ -81,6 +81,15 @@ func getServiceUnpinnedVolumes(svc swarm.Service, nodes []swarm.Node) []Unpinned
 	return out
 }
 
+// ServiceUnpinnedVolumes is the check behind ServiceEntry.UnpinnedVolumes for
+// one service, and how many of nodes its placement admits. It is an extension
+// point for a caller that reports on a single service from a snapshot of its
+// own rather than from a ServiceEntry: the count is what makes a volume on one
+// node a risk.
+func ServiceUnpinnedVolumes(svc swarm.Service, nodes []swarm.Node) (vols []UnpinnedVolume, eligibleNodes int) {
+	return getServiceUnpinnedVolumes(svc, nodes), eligibleNodeCount(svc, nodes)
+}
+
 // nodeLocalVolume returns the named volume m mounts, and whether that volume
 // keeps its data on the node that created it. `docker stack deploy` labels a
 // volume the stack declares and names its driver only when the stack file does,
