@@ -196,7 +196,11 @@ re-add is the pragmatic path.
 
 ## Auditability
 
-Every API call through the rbac-proxy is recorded; `swcproxy audit ls`
-shows the most recent entries. Audit retention is bounded by the
-store — back up the `proxy-data` volume, or your PostgreSQL database, if you
-need long-term retention.
+The rbac-proxy records administrative changes (users, certificates, roles,
+bindings), the volume changes made in the [Volumes](volumes.md) view, and
+every request a role or guard refused; `swcproxy audit ls` shows the most
+recent entries. Other allowed Docker API calls are not recorded yet: its
+request log has one line per call, naming the user, at
+`PROXY_LOG_LEVEL=debug`. Audit retention is bounded by the store — back up
+the `proxy-data` volume, or your PostgreSQL database, if you need long-term
+retention.

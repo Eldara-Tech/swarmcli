@@ -138,11 +138,11 @@ is in flight:
 - The temporary service is observable via `docker service ls` for
   ~20 seconds.
 
-The same audit record applies as any other Swarm service create/remove —
-the rbac-proxy logs the calls, and Docker's daemon audit (if any) does
-likewise. If your threat model requires that secret material never leave
-the manager's secret store, do not enable reveal-secret for users you
-don't trust to read the cleartext.
+The temporary service's create and remove are allowed Docker API calls, which
+the rbac-proxy's audit log does not record yet; its request log shows them at
+`PROXY_LOG_LEVEL=debug`. If your threat model requires that secret material
+never leave the manager's secret store, do not enable reveal-secret for users
+you don't trust to read the cleartext.
 
 ### Failure modes
 
