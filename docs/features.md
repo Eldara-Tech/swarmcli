@@ -357,10 +357,10 @@ values were withheld, and `p` shows the full text that would be sent.
 keeps on one node while its placement lets swarm move it (the
 [UNPINNED VOL](volumes.md#volumes-that-stay-on-one-node) column's check), its
 newest ten tasks with their errors and exit codes, the nodes they ran on, its
-spec and its last hundred log lines, 60 KB at most. Every environment variable value is
-replaced by `<redacted>`, and so is the value of every label or log-driver
-option whose key contains `pass`, `secret`, `token`, `key`, `auth`, `users` or
-`credential`. Secrets and configs appear by name; their contents are never
+spec and its last hundred log lines, 60 KB at most. Every environment variable value
+and every volume driver option is replaced by `<redacted>`, and so is the value of
+every label or log-driver option whose key contains `pass`, `secret`, `token`, `key`,
+`auth`, `users` or `credential`. Secrets and configs appear by name; their contents are never
 read. Command arguments and log lines go as they are, so a password on a
 command line or printed to a log goes with them.
 
