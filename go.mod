@@ -11,7 +11,7 @@ require (
 	github.com/charmbracelet/bubbles v1.0.1
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/lipgloss v1.1.1
-	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/containerd/errdefs v1.0.0
 	// Pinned, do not bump without reading Eldara-Tech/swarmcli#504. We import
 	// exactly one package from this module (cli/connhelper), but at v29 its
