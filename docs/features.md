@@ -356,9 +356,10 @@ values were withheld, and `p` shows the full text that would be sent.
 
 **What is sent**, about that one service: its health verdict, any volumes it
 keeps on one node while its placement lets swarm move it (the
-[UNPINNED VOL](volumes.md#volumes-that-stay-on-one-node) column's check), its
-newest ten tasks with their errors and exit codes, the nodes they ran on, its
-spec and its last hundred log lines, 60 KB at most. Every environment variable value
+[UNPINNED VOL](volumes.md#volumes-that-stay-on-one-node) column's check), the
+[memory check](#the-memory-check) if it finds something, its newest ten tasks
+with their errors and exit codes, the nodes they ran on, its spec and its last
+hundred log lines, 60 KB at most. Every environment variable value
 and every volume driver option is replaced by `<redacted>`, and so is the value of
 every label or log-driver option whose key contains `pass`, `secret`, `token`, `key`,
 `auth`, `users` or `credential`. Secrets and configs appear by name; their contents are never
@@ -388,6 +389,29 @@ The model gets no tools: it cannot run anything on your swarm, and a command in
 its answer is text for you to read. The log lines are marked as untrusted data,
 but a model can still be misled by them, and it can simply be wrong. Treat the
 answer as a lead, not a verdict.
+
+### The memory check
+
+A service can look healthy and still be on course to use up its node's memory.
+swarmcli points one out when, on some node, the service
+
+- has no memory limit,
+- uses at least a quarter of the node's memory, and
+- uses more than the node's containers leave free, so the node would run out
+  before the service doubled.
+
+The request then says how much the service uses, how much all containers on that
+node use together, and the node's total. It also names the node with the most
+memory left, if the service would have room there. No other service is named. The
+model is told to add one `Memory:` line to its answer, saying what to do: set a
+limit, move the service, or both, and whether data on the node has to move with
+it.
+
+The figures are the ones behind [container statistics](#container-statistics), so
+this check needs what they need: a managed context with up-to-date
+infrastructure. Without them a diagnosis simply has no memory check. They cover
+swarm's own containers, not the host's processes, so a node is fuller than they
+say.
 
 ### Set up once per swarm
 
