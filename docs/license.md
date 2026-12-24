@@ -1042,9 +1042,9 @@ is a fact about scale; a node name is a map of your estate. There is no field
 the second could be written into.
 
 [AI Diagnose](features.md#ai-diagnose) is not part of this request. It sends one
-service's names, logs and error text, which is what a diagnosis needs, so it
-runs only when you press `Enter` on its preview, and only to the endpoint you
-configured.
+service's names, logs and error text, or the names and memory of a node's
+services, which is what a diagnosis needs, so it runs only when you press `Enter`
+on its preview, and only to the endpoint you configured.
 
 **Your address is not stored.** The request necessarily arrives from somewhere,
 and the receiving end turns that into a **country** and discards the address

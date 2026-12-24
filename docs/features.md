@@ -346,7 +346,8 @@ lead with that replica. In the Stacks view, `a` on a stack diagnoses its
 failing service, else its first converging one, or the service of the task you
 highlighted. Set up on your own machine it needs no managed context, unlike the
 four features above; [set up once for a whole swarm](#set-up-once-per-swarm),
-it goes through it.
+it goes through it. In the Nodes view, `d` [diagnoses a node](#diagnose-a-node)
+that is running out of memory.
 
 swarmcli finds the problem itself, with the same health verdict its views use;
 the model is only asked to explain it. Nothing is sent until you press `Enter`:
@@ -447,6 +448,38 @@ Every built-in role can diagnose through the relay; only `admin` can set it up
 or test it. What is sent is unchanged. It goes from your machine to your swarm,
 and from there to your endpoint, never through Eldara.
 
+### Diagnose a node
+
+Press `d` on a node in the Nodes view to ask what fills its memory and what to do
+about it. An alert says that a node is full; this says which services fill it and
+which of them can leave. The preview, the endpoint and the model are the ones
+described above, and nothing is sent until you press `Enter`.
+
+swarmcli works out the facts, and the model only weighs them and puts them into
+words. **What is sent**:
+
+- every node's name, role, state and availability, and how much of its memory its
+  containers use
+- the names of the 15 services that use the most memory on the node you
+  picked, with how much each uses there, how many containers it has there and
+  its memory limit
+- for each of them, whether it keeps data on the node, in a volume or a
+  directory, and which nodes its placement admits that have room for it
+- how much of the node's memory belongs to services that keep data on it, to
+  services that could run elsewhere as they are, with the names of the three
+  largest of those, and to the rest
+
+No spec, log line, environment variable, path or volume name goes with it.
+
+A node has room for a service when half of the memory its containers leave free
+is enough for it, so that moving the service there does not move the problem as
+well.
+
+The figures are the ones behind [container statistics](#container-statistics), so
+this needs a managed context with up-to-date infrastructure. They cover swarm's
+own containers, not the host's processes, so a node is fuller than they say. They
+do not cover disks.
+
 ### Failure modes
 
 | What you see | Cause |
@@ -479,10 +512,11 @@ only when the active license carries the one it names. Nine are this TUI's:
 - `container-stats` — the graph above
 - `ai-diagnose` — [AI Diagnose](#ai-diagnose)
 
-Six of those nine back **ten** registered gated actions, which is why the
+Six of those nine back **eleven** registered gated actions, which is why the
 count of entitlements and the count of things that can be greyed out differ:
-`port-forward` gates two (the forward and the list of active ones) and
-`volumes-all-nodes` gates four (browse, create, delete, prune). The other three
+`port-forward` gates two (the forward and the list of active ones),
+`ai-diagnose` gates two (a service and a node) and `volumes-all-nodes` gates four
+(browse, create, delete, prune). The other three
 gate elsewhere — `user-management` on the `:users` command, `service-health` and
 `pull-progress` inside the service fan-out that fills those columns.
 
