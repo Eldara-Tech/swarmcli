@@ -9,6 +9,7 @@ import (
 	filterlist "github.com/Eldara-Tech/swarmcli/v2/ui/components/filterable/list"
 	"github.com/Eldara-Tech/swarmcli/v2/views/confirmdialog"
 	"github.com/Eldara-Tech/swarmcli/v2/views/helpbar"
+	"github.com/Eldara-Tech/swarmcli/v2/views/view"
 	"strings"
 	"time"
 
@@ -134,6 +135,7 @@ func (m *Model) ShortHelpItems() []helpbar.HelpEntry {
 		{Key: "p", Desc: "ps"},
 		{Key: "n", Desc: "Add node"},
 		{Key: "a", Desc: "Availability"},
+		{Key: "d", Desc: view.BEHelpDesc("ai-diagnose-node", "Diagnose"), Disabled: !view.HasAction("ai-diagnose-node")},
 		{Key: "Ctrl+L", Desc: "Add label"},
 		{Key: "Ctrl+R", Desc: "Remove label"},
 		{Key: "Ctrl+T", Desc: "Demote node"},
