@@ -345,6 +345,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 
+		// d is the view's own key, not the list's second page-down: that would
+		// move the cursor off the node it is about.
+		if msg.String() == "d" {
+			return m.diagnose()
+		}
+
 		oldCursor := m.List.Cursor
 		m.List.HandleKey(msg) // still handle up/down/pgup/pgdown
 
@@ -867,6 +873,27 @@ func copyToClipboard(text string) tea.Cmd {
 	}
 }
 
+// diagnose asks a language model what fills the selected node's memory. Nothing
+// is sent from here: the extension that registers the action shows what it
+// would send, and to where, first.
+func (m *Model) diagnose() tea.Cmd {
+	if m.List.Cursor >= len(m.List.Filtered) {
+		return nil
+	}
+	node := m.List.Filtered[m.List.Cursor]
+	action, ok := view.GetAction("ai-diagnose-node")
+	if !ok {
+		if cmd := view.FeatureLockedCmd("Diagnose"); cmd != nil {
+			return cmd
+		}
+		m.confirmDialog.Visible = true
+		m.confirmDialog.ErrorMode = true
+		m.confirmDialog.Message = view.BEUnavailableErr("Diagnose").Error()
+		return nil
+	}
+	return action(view.EncodeRef(node.ID, node.Hostname))
+}
+
 // HelpContent implements the app's optional help-screen contract: "?" is
 // handled centrally, and a view carrying its own screen supplies it here.
 func (m *Model) HelpContent() []helpview.HelpCategory { return GetNodesHelpContent() }
@@ -881,6 +908,7 @@ func GetNodesHelpContent() []helpview.HelpCategory {
 				{Keys: "<p>", Description: "Show services on node"},
 				{Keys: "<n>", Description: "Add node (join command)"},
 				{Keys: "<a>", Description: "Change availability"},
+				{Keys: "<d>", Description: view.BEHelpDesc("ai-diagnose-node", "Ask your LLM what fills the node's memory")},
 				{Keys: "<ctrl+l>", Description: "Add label to node"},
 				{Keys: "<ctrl+r>", Description: "Remove label from node"},
 				{Keys: "<ctrl+o>", Description: "Promote to manager"},

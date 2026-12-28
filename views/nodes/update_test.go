@@ -224,6 +224,46 @@ func TestKey_A_OpensAvailabilityDialog(t *testing.T) {
 	require.True(t, m.availabilityDialog)
 }
 
+// d is also the list's page-down, which must not move the cursor to another node.
+func TestKey_D_PassesTheSelectedNode(t *testing.T) {
+	got := ""
+	view.RegisterAction("ai-diagnose-node", func(ref string) tea.Cmd {
+		return func() tea.Msg { got = ref; return nil }
+	})
+	defer view.UnregisterActionForTest("ai-diagnose-node")
+
+	m := testModel()
+	loadNodes(m, fakeNodes("n1", "n2", "n3"))
+	runCmd(m.Update(key("d")))
+	require.Equal(t, []string{"id-n1", "n1"}, view.DecodeRef(got))
+	require.Zero(t, m.List.Cursor)
+	require.False(t, m.confirmDialog.Visible)
+}
+
+func TestKey_D_NoAction(t *testing.T) {
+	m := testModel()
+	loadNodes(m, fakeNodes("n1"))
+	require.Nil(t, m.Update(key("d")))
+	require.True(t, m.confirmDialog.Visible)
+	require.True(t, m.confirmDialog.ErrorMode)
+	require.Contains(t, m.confirmDialog.Message, "Diagnose")
+	require.Contains(t, m.confirmDialog.Message, "swarmcli.io/be")
+
+	orig := view.FeatureLockedCmdFn
+	defer func() { view.FeatureLockedCmdFn = orig }()
+	view.FeatureLockedCmdFn = func(name string) tea.Cmd { return func() tea.Msg { return name } }
+	m = testModel()
+	loadNodes(m, fakeNodes("n1"))
+	require.Equal(t, "Diagnose", runCmd(m.Update(key("d"))))
+	require.False(t, m.confirmDialog.Visible)
+}
+
+func TestKey_D_NoSelection_NoOp(t *testing.T) {
+	m := testModel() // empty list
+	require.Nil(t, m.Update(key("d")))
+	require.False(t, m.confirmDialog.Visible)
+}
+
 func TestKey_CtrlL_OpensLabelInput(t *testing.T) {
 	m := testModel()
 	loadNodes(m, fakeNodes("mynode"))
