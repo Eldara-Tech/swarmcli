@@ -140,4 +140,46 @@ func TestStackConvergenceTellsAChangeToThePlacementAlone(t *testing.T) {
 	}
 }
 
+// Accepting an update clears UpdateStatus, and swarm sets it again only when the
+// updater starts. In between, only the running task's own spec tells that it is
+// about to be replaced.
+func TestStackConvergenceReportsAnUpdateNotBegun(t *testing.T) {
+	spec := func(image string, constraints ...string) swarm.TaskSpec {
+		return swarm.TaskSpec{ContainerSpec: &swarm.ContainerSpec{Image: image}, Placement: &swarm.Placement{Constraints: constraints}}
+	}
+	for name, tc := range map[string]struct {
+		prev    *swarm.TaskSpec
+		now     swarm.TaskSpec
+		task    swarm.TaskSpec
+		status  *swarm.UpdateStatus
+		pending bool
+	}{
+		"old task, no status":            {ptr(spec("a")), spec("b"), spec("a"), nil, true},
+		"new task, no status":            {ptr(spec("a")), spec("b"), spec("b"), nil, false},
+		"the updater has begun":          {ptr(spec("a")), spec("b"), spec("a"), &swarm.UpdateStatus{State: swarm.UpdateStateUpdating}, false},
+		"the update changed no template": {ptr(spec("a")), spec("a"), spec("a"), nil, false},
+		"the update changed placement":   {ptr(spec("a")), spec("a", "node.role == manager"), spec("a"), nil, false},
+		"never updated":                  {nil, spec("a"), spec("a"), nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := svcInStack("web", "mystack")
+			svc.Spec.TaskTemplate = tc.now
+			svc.Spec.TaskTemplate.Runtime = swarm.RuntimeContainer // as the API returns it, unlike a task's
+			svc.UpdateStatus = tc.status
+			if tc.prev != nil {
+				svc.PreviousSpec = &swarm.ServiceSpec{TaskTemplate: *tc.prev}
+				svc.PreviousSpec.TaskTemplate.Runtime = swarm.RuntimeContainer
+			}
+			task := taskInState("web", "n1", swarm.TaskStateRunning, swarm.TaskStateRunning)
+			task.Spec = tc.task
+			conv := (&SwarmSnapshot{
+				Nodes: []swarm.Node{readyNode("n1")}, Services: []swarm.Service{svc}, Tasks: []swarm.Task{task},
+			}).StackConvergence("mystack")
+			require.Len(t, conv, 1)
+			require.Equal(t, 1, conv[0].Running)
+			require.Equal(t, tc.pending, conv[0].UpdatePending)
+		})
+	}
+}
+
 func ptr[T any](v T) *T { return &v }

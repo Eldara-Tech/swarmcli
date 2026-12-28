@@ -224,6 +224,7 @@ func ServiceStatesFrom(snap *docker.SwarmSnapshot, name string) []ServiceState {
 			st.Job = c.Job
 			st.NativeJob = c.NativeJob
 			st.UpdateState = c.UpdateState
+			st.UpdatePending = c.UpdatePending
 			st.Monitor = c.Monitor
 			st.NewestTaskAge = c.NewestTaskAge
 			st.DeadTask = c.DeadTask

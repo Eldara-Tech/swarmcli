@@ -861,6 +861,12 @@ func TestConvergenceRejectsInProgress(t *testing.T) {
 	require.Equal(t, PhaseProgressing, phaseOf(ServiceState{Running: 1, Desired: 2, NewestTaskAge: stableAge}))
 }
 
+// Swarm clears UpdateStatus when it accepts an update, so until the updater starts
+// the outgoing tasks are at parity, past their window, and no state says otherwise.
+func TestConvergenceRejectsAnUpdateNotBegun(t *testing.T) {
+	require.Equal(t, PhaseProgressing, phaseOf(ServiceState{Running: 1, Desired: 1, UpdatePending: true, NewestTaskAge: stableAge}))
+}
+
 // The bug in #473: a fresh install has no UpdateStatus, so the in-flight guard
 // cannot fire, and the old check compared a Replicas string counting tasks by
 // DESIRED state — which reaches parity the moment swarm schedules them. A

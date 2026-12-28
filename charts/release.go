@@ -76,9 +76,13 @@ type ServiceState struct {
 	// so only Completed counts towards it (issue #666).
 	NativeJob bool
 	// UpdateState is swarm's UpdateStatus.State, empty when the service has
-	// never been updated. Empty means "no rollout has ever run" — NOT "the
-	// rollout finished", which is why a fresh install cannot rely on it.
+	// never been updated or its latest update has not begun (UpdatePending). It
+	// never means "the rollout finished", which is why a fresh install cannot
+	// rely on it.
 	UpdateState string
+	// UpdatePending marks an update swarm has accepted but not begun: the tasks
+	// counted in Running are the ones it is about to replace.
+	UpdatePending bool
 	// Monitor is UpdateConfig.Monitor: the window after a task is created in
 	// which its failure still counts against the rollout.
 	Monitor time.Duration
@@ -1518,6 +1522,13 @@ func (s ServiceState) Convergence() Convergence {
 		return Convergence{PhaseProgressing, "rolling update in progress"}
 	case "rollback_started":
 		return Convergence{PhaseProgressing, "rolling back"}
+	}
+	// An update swarm has yet to begin leaves no state to read above, and the
+	// outgoing tasks are up and long past their window: everything below would
+	// call the previous generation converged, and --wait returned before the
+	// rollout it was asked to wait for had started.
+	if s.UpdatePending {
+		return Convergence{PhaseProgressing, "rolling update not started yet"}
 	}
 	// Parity is measured from the actual running count, not the Replicas display
 	// string. That string counts every generation on any node, so it can reach

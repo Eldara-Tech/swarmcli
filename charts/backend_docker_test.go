@@ -109,6 +109,25 @@ func TestServiceStatesFromCarriesBothHalves(t *testing.T) {
 	require.Equal(t, 2, states[0].Desired)
 }
 
+// An upgrade that has been accepted but not begun must not read as converged to
+// --wait, which polls exactly this.
+func TestServiceStatesFromCarriesAnUpdateNotBegun(t *testing.T) {
+	old := swarm.TaskSpec{ContainerSpec: &swarm.ContainerSpec{Image: "app:1"}}
+	svc := stackService("web", "mystack", 1)
+	svc.Spec.TaskTemplate = swarm.TaskSpec{ContainerSpec: &swarm.ContainerSpec{Image: "app:2"}}
+	svc.PreviousSpec = &swarm.ServiceSpec{TaskTemplate: old}
+	task := runningTask("web", "n1", 1)
+	task.Spec = old
+	snap := &docker.SwarmSnapshot{
+		Nodes: []swarm.Node{readyNode("n1")}, Services: []swarm.Service{svc}, Tasks: []swarm.Task{task},
+	}
+
+	states := ServiceStatesFrom(snap, "mystack")
+	require.Len(t, states, 1)
+	require.True(t, states[0].UpdatePending)
+	require.Equal(t, PhaseProgressing, Rollup(states).Phase)
+}
+
 // A task waiting on its healthcheck reaches the caller as Starting: a sequential
 // rollout holds such a service rather than treat it as down.
 func TestServiceStatesFromCarriesTasksOnTheirWayUp(t *testing.T) {

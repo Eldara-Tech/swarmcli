@@ -59,10 +59,15 @@ type ServiceConvergence struct {
 	// towards it rather than arrival, and Completed counts only the current
 	// run (JobIteration) of the job (issue #666).
 	NativeJob bool
-	// UpdateState is the raw swarm UpdateStatus.State, empty when the service
-	// has never been updated. Note that a nil UpdateStatus means "no rollout has
-	// ever run", NOT "the rollout finished".
+	// UpdateState is the raw swarm UpdateStatus.State, empty when there is none:
+	// the service has never been updated, or swarm has accepted an update and not
+	// begun it (see UpdatePending). It never means "the rollout finished".
 	UpdateState string
+	// UpdatePending reports an update swarm has accepted but not begun. Accepting
+	// one clears UpdateStatus, and the updater sets it again only when it starts,
+	// so for that moment the outgoing tasks are all there is to see and nothing
+	// says that they are about to be replaced.
+	UpdatePending bool
 	// Monitor is UpdateConfig.Monitor: the window after a task is created during
 	// which its failure still counts against the rollout. Zero when unset.
 	Monitor time.Duration
@@ -182,6 +187,8 @@ func (snap *SwarmSnapshot) convergence(keep func(swarm.Service) bool) []ServiceC
 		perNode := svc.Spec.Mode.Global != nil || svc.Spec.Mode.GlobalJob != nil
 
 		running, starting, upToDate, completed, dead := 0, 0, 0, 0, 0
+		specChanged, placed := taskSpecChanged(svc), placementOnly(svc)
+		pending := false
 		since := rolloutStart(svc)
 		deadReason := ""
 		// Only a restart condition of "none" makes a failed task terminal;
@@ -231,6 +238,13 @@ func (snap *SwarmSnapshot) convergence(keep func(swarm.Service) bool) []ServiceC
 				if t.CreatedAt.After(since) {
 					upToDate++
 				}
+				// Judged by the task's own spec, not by UpdateStatus being empty: it
+				// also stays empty when a slot had no running task to update, and
+				// the task swarm then creates already runs the new spec. A change to
+				// the placement alone usually replaces nothing, so it is not waited for.
+				if svc.UpdateStatus == nil && specChanged && !placed && runsPreviousSpec(t, svc) {
+					pending = true
+				}
 			case t.DesiredState == swarm.TaskStateRunning && comingUp(t.Status.State):
 				// Not running yet, so not part of the window below either.
 				starting++
@@ -262,25 +276,24 @@ func (snap *SwarmSnapshot) convergence(keep func(swarm.Service) bool) []ServiceC
 		}
 
 		out = append(out, ServiceConvergence{
-			ID:             svc.ID,
-			Name:           svc.Spec.Name,
-			Mode:           getServiceMode(svc),
-			Running:        running,
-			Starting:       starting,
-			UpToDate:       upToDate,
-			Completed:      completed,
-			Job:            job,
-			NativeJob:      native,
-			Desired:        desiredOverNodes(svc, schedulable),
-			UpdateState:    updateState(svc),
-			Monitor:        monitorWindow(svc),
-			NewestTaskAge:  ageSince(newest),
-			DeadTask:       dead > 0,
-			DeadTaskReason: deadReason,
-			// PreviousSpec is nil until the service's first update, and a service
-			// never updated has no update to wait for either.
-			TaskSpecChanged: svc.PreviousSpec != nil && !reflect.DeepEqual(svc.Spec.TaskTemplate, svc.PreviousSpec.TaskTemplate),
-			PlacementOnly:   placementOnly(svc),
+			ID:              svc.ID,
+			Name:            svc.Spec.Name,
+			Mode:            getServiceMode(svc),
+			Running:         running,
+			Starting:        starting,
+			UpToDate:        upToDate,
+			Completed:       completed,
+			Job:             job,
+			NativeJob:       native,
+			Desired:         desiredOverNodes(svc, schedulable),
+			UpdateState:     updateState(svc),
+			UpdatePending:   pending,
+			Monitor:         monitorWindow(svc),
+			NewestTaskAge:   ageSince(newest),
+			DeadTask:        dead > 0,
+			DeadTaskReason:  deadReason,
+			TaskSpecChanged: specChanged,
+			PlacementOnly:   placed,
 			UpdateStartedAt: updateStartedAt(svc),
 		})
 	}
@@ -442,6 +455,25 @@ func updateState(svc swarm.Service) string {
 		return ""
 	}
 	return string(svc.UpdateStatus.State)
+}
+
+// taskSpecChanged reports that the service's last update changed its task
+// template. PreviousSpec is nil until the first update, and a service never
+// updated has no update to wait for.
+func taskSpecChanged(svc swarm.Service) bool {
+	return svc.PreviousSpec != nil && !reflect.DeepEqual(svc.Spec.TaskTemplate, svc.PreviousSpec.TaskTemplate)
+}
+
+// runsPreviousSpec reports a task created from the spec the service's last update
+// replaced. The API names the runtime on a service's template and leaves it off a
+// task's, so it is not compared.
+func runsPreviousSpec(t swarm.Task, svc swarm.Service) bool {
+	if svc.PreviousSpec == nil {
+		return false
+	}
+	has, prev := t.Spec, svc.PreviousSpec.TaskTemplate
+	has.Runtime, prev.Runtime = "", ""
+	return reflect.DeepEqual(has, prev)
 }
 
 // placementOnly reports that the service's last update changed its task
