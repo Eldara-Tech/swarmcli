@@ -362,7 +362,8 @@ with their errors and exit codes, the nodes they ran on, its spec and its last
 hundred log lines, 60 KB at most. Every environment variable value
 and every volume driver option is replaced by `<redacted>`, and so is the value of
 every label or log-driver option whose key contains `pass`, `secret`, `token`, `key`,
-`auth`, `users` or `credential`. Secrets and configs appear by name; their contents are never
+`auth`, `users` or `credential`. The error of a failed mount names the volume's server and
+user, and the password in it is replaced too. Secrets and configs appear by name; their contents are never
 read. Command arguments and log lines go as they are, so a password on a
 command line or printed to a log goes with them.
 
