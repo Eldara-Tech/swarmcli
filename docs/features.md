@@ -438,7 +438,9 @@ old one stops.
 The settings, key included, go into a Docker secret that only the relay mounts.
 No API returns a secret's value, so users of the swarm never handle the key.
 That is not the same as nobody being able to reach it: an admin can exec into
-the relay, and an operator's role can create a service that mounts any secret.
+the relay, and an operator's role can create a service that mounts the host's
+filesystem or Docker socket, and so reach what runs there. From rbac-proxy v2.4.1 on, an
+operator's service can no longer mount the secret itself.
 
 Users of the swarm then press `a` with no setup of their own, and the preview
 names the endpoint as `swarm relay -> <url>`. An endpoint set on your own machine
