@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Eldara-Tech/swarmcli/v2/docker"
 	"github.com/docker/docker/api/types/swarm"
 )
 
@@ -164,4 +165,19 @@ func ActiveDeploymentErrorsByService(tasks []swarm.Task) map[string]string {
 		result[svcID] = e.errMsg
 	}
 	return result
+}
+
+// ActiveDeploymentErrors is ActiveDeploymentErrorsByService for a whole
+// snapshot, without the services scaled to 0. Swarm removes the current task of
+// a slot it takes away but keeps the slot's older ones, so a one-shot that last
+// completed is left with a failure from before that run as its newest task
+// (issue #783). A service that is to run nothing is not failing.
+func ActiveDeploymentErrors(snap *docker.SwarmSnapshot) map[string]string {
+	errs := ActiveDeploymentErrorsByService(snap.Tasks)
+	for _, svc := range snap.Services {
+		if r := svc.Spec.Mode.Replicated; r != nil && r.Replicas != nil && *r.Replicas == 0 {
+			delete(errs, svc.ID)
+		}
+	}
+	return errs
 }

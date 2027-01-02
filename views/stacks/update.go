@@ -1385,7 +1385,7 @@ func (m *Model) setStacks(stacks []docker.StackEntry) {
 		// slot errors when its newest failure is newer than its last sign of
 		// life. Walk snap.Services rather than the returned map so a stack with
 		// more than one failing service names the same one on every refresh.
-		svcErrs := taskutil.ActiveDeploymentErrorsByService(snap.Tasks)
+		svcErrs := taskutil.ActiveDeploymentErrors(snap)
 		for _, svc := range snap.Services {
 			stackName := svcToStack[svc.ID]
 			if m.stackHasError[stackName] {

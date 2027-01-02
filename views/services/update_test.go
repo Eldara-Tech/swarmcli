@@ -134,6 +134,26 @@ func TestServiceErrors_NewestFailureIsReported(t *testing.T) {
 	require.Equal(t, "task: non-zero exit (2)", m.serviceErrorText["id-init"])
 }
 
+// Scaling a service to 0 removes its newest run and leaves the older failures
+// behind, which then read as current: red row, stale ERROR cell (#783).
+func TestServiceErrors_ScaledToZeroIsNotFailing(t *testing.T) {
+	zero := uint64(0)
+	svc := swarm.Service{ID: "id-init"}
+	svc.Spec.Mode.Replicated = &swarm.ReplicatedService{Replicas: &zero}
+	m := testModel(func(m *Model) {
+		m.deps.Snapshot = &mockSnapshotOps{getSnapshotFn: func() *docker.SwarmSnapshot {
+			return &docker.SwarmSnapshot{
+				Services: []swarm.Service{svc},
+				Tasks:    initTasks(swarm.TaskStateFailed, "task: non-zero exit (1)"),
+			}
+		}}
+	})
+	m.refreshServiceErrorsFromSnapshot()
+
+	require.False(t, m.serviceHasError["id-init"])
+	require.Empty(t, m.serviceErrorText["id-init"])
+}
+
 // The eldara-swarmcli_migrate shape from the second PR #633 review, driven
 // through the view: the newest attempt completed, but the last failure's status
 // was stamped after it — which is what swarm does to the leftovers when the

@@ -1546,6 +1546,12 @@ func (s ServiceState) Convergence() Convergence {
 		}
 		return Convergence{PhaseProgressing, fmt.Sprintf("%d/%d tasks running", up, s.Desired)}
 	}
+	// A service scaled to 0 has no task to watch, so the age below would stay zero
+	// and its window would never close (issue #783). Not so for a global service
+	// with no eligible node: nobody asked for that one to run nothing.
+	if s.Mode == "replicated" && s.Desired == 0 {
+		return Convergence{Phase: PhaseConverged}
+	}
 	// Parity is necessary but not sufficient: a task that starts and then dies
 	// inside the monitor window is a rollout failure, so hold until swarm's own
 	// window has closed. Losing parity needs no special case — the replacement

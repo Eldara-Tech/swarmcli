@@ -54,7 +54,7 @@ type SwarmHealth struct {
 }
 
 // AssessSwarm judges a snapshot by the rules the views already apply, so the
-// verdict cannot disagree with a row: ActiveDeploymentErrorsByService and
+// verdict cannot disagree with a row: ActiveDeploymentErrors and
 // NodeEntry.UnhealthyReason decide failing, and StackConvergence's counts —
 // which already leave out drained and down nodes — decide converging.
 //
@@ -88,7 +88,7 @@ func AssessSwarm(snap *docker.SwarmSnapshot) SwarmHealth {
 		}
 	}
 
-	errs := ActiveDeploymentErrorsByService(snap.Tasks)
+	errs := ActiveDeploymentErrors(snap)
 	for _, c := range snap.ServicesConvergence() {
 		if msg, failing := errs[c.ID]; failing {
 			h.Failing = append(h.Failing, HealthReason{Kind: ReasonDeploymentError, ID: c.ID, Name: c.Name, Detail: msg})

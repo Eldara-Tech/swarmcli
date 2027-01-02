@@ -861,6 +861,14 @@ func TestConvergenceRejectsInProgress(t *testing.T) {
 	require.Equal(t, PhaseProgressing, phaseOf(ServiceState{Running: 1, Desired: 2, NewestTaskAge: stableAge}))
 }
 
+// A service scaled to 0 has no task whose window could close, so it read
+// progressing forever and --wait timed out on it (#783).
+func TestConvergenceOfAServiceScaledToZero(t *testing.T) {
+	require.Equal(t, PhaseConverged, phaseOf(ServiceState{Mode: "replicated"}))
+	require.Equal(t, PhaseProgressing, phaseOf(ServiceState{Mode: "replicated", UpdateState: "updating"}))
+	require.Equal(t, PhaseProgressing, phaseOf(ServiceState{Mode: "global"}), "a label no node has must not pass --wait")
+}
+
 // Swarm clears UpdateStatus when it accepts an update, so until the updater starts
 // the outgoing tasks are at parity, past their window, and no state says otherwise.
 func TestConvergenceRejectsAnUpdateNotBegun(t *testing.T) {
