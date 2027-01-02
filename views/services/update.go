@@ -703,7 +703,7 @@ func (m *Model) refreshServiceErrorsFromSnapshot() {
 	// any failure within the window whether or not a later task had already
 	// succeeded — the reason a `..._init` service that exits 0 kept a red row
 	// and a stale ERROR cell from the attempt before it (PR #633 review).
-	for svcID, errMsg := range taskutil.ActiveDeploymentErrorsByService(snap.Tasks) {
+	for svcID, errMsg := range taskutil.ActiveDeploymentErrors(snap) {
 		m.serviceHasError[svcID] = true
 		m.serviceErrorText[svcID] = errMsg
 	}

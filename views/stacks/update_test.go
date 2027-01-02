@@ -1396,3 +1396,16 @@ func TestStackErrors_NewestFailureIsReported(t *testing.T) {
 	require.True(t, m.stackHasError["mystack"])
 	require.Equal(t, "task: non-zero exit (2)", m.stackErrorText["mystack"])
 }
+
+// A service scaled to 0 keeps its older failures, and they must not badge its
+// stack (#783).
+func TestStackErrors_ServiceScaledToZeroIsNotFailing(t *testing.T) {
+	snap := stackSnapshotWithInitTasks(swarm.TaskStateFailed, "task: non-zero exit (1)")
+	zero := uint64(0)
+	snap.Services[0].Spec.Mode.Replicated = &swarm.ReplicatedService{Replicas: &zero}
+	m := stacksModelWithSnapshot(snap)
+	loadStacks(m, fakeStacks("mystack"))
+
+	require.False(t, m.stackHasError["mystack"])
+	require.Empty(t, m.stackErrorText["mystack"])
+}
